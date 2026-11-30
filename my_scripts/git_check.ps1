@@ -30,6 +30,12 @@
 # Known repos that don't exist (yet) or aren't git repos are skipped with a warning.
 # vmangos (Code2\C++\core) counts as clean when src/shared/Progression.h is its only
 # modified file, and its line says so.
+# At the end, every repo whose checked-out branch is behind and that has nothing
+# else to report (no changes, stashes or commits that aren't pushed) is offered
+# for a pull: they're listed, then one [y/N] question (y or yes, case
+# insensitive, pulls them all).
+# vmangos is offered too, its Progression.h stays modified (a pull that would
+# overwrite it fails and is reported). Not asked when the input is redirected.
 # Branches in $BEHIND_IGNORED (benilla's gfx-dll-backend and trimmed-bevy) aren't
 # reported as behind their remote unless they are checked out.
 # A fetch that takes longer than $env:GIT_CHECK_TIMEOUT seconds (default 60) is
@@ -267,9 +273,10 @@ if ($want['other']) {
     }
 }
 
-# One colored line of a repo's report
-function New-Line([string]$Text, [string]$Color) {
-    return [PSCustomObject]@{ Text = $Text; Color = $Color }
+# One colored line of a repo's report; behind lines say so, and the one of the
+# checked-out branch also carries what to pull (the remote and git pull's args)
+function New-Line([string]$Text, [string]$Color, [switch]$Behind, $Pull = $null) {
+    return [PSCustomObject]@{ Text = $Text; Color = $Color; Behind = [bool]$Behind; Pull = $Pull }
 }
 
 # "<ahead>\t<behind>" from git rev-list --left-right --count, as two ints
@@ -360,7 +367,18 @@ function Get-RepoReport([string]$Repo) {
                 }
             }
             if ($branch -in $behindIgnored -and $branch -ne $current) { $behind = 0 }
-            if ($behind -gt 0) { $out.Add((New-Line "${branch}: $behind commit(s) behind $upstream" Magenta)) }
+            if ($behind -gt 0) {
+                $pull = $null
+                if ($branch -eq $current) {
+                    # with an upstream a plain git pull, else the branch of the same name on the remote
+                    if ($hasUpstream) {
+                        $pull = [PSCustomObject]@{ Remote = (git -C $Repo config "branch.$branch.remote"); Args = @() }
+                    } else {
+                        $pull = [PSCustomObject]@{ Remote = $remote; Args = @($remote, $branch) }
+                    }
+                }
+                $out.Add((New-Line "${branch}: $behind commit(s) behind $upstream" Magenta -Behind -Pull $pull))
+            }
         }
         # commits made on a detached HEAD are on no branch, so the loop above misses them
         git -C $Repo symbolic-ref -q HEAD 2>$null | Out-Null
@@ -392,17 +410,20 @@ function ConvertTo-CommandLineArg([string]$Arg) {
 
 $gitExe = (Get-Command git).Source
 
-# Starts fetching one remote of the repo in the background, never prompting for
-# credentials: private GitHub repos get the owner's token through a credential
-# helper that reads it from the environment, so it doesn't show up in the
-# process list
-function Start-Fetch([string]$Repo, [string]$Remote) {
-    $gitArgs = @('-C', $Repo)
-    $var = Get-TokenVar (git -C $Repo remote get-url $Remote)
+# The -c option giving git the owner's token for a private GitHub remote of the
+# repo, through a credential helper that reads it from the environment so it
+# doesn't show up in the process list; nothing if the remote has no token
+function Get-CredentialArgs([string]$Repo, [string]$Remote) {
+    $var = Get-TokenVar (git -C $Repo remote get-url $Remote 2>$null)
     if ($var -and [System.Environment]::GetEnvironmentVariable($var)) {
-        $gitArgs += @('-c', "credential.https://github.com.helper=!f() { echo username=x-access-token; echo `"password=`$$var`"; }; f")
+        return @('-c', "credential.https://github.com.helper=!f() { echo username=x-access-token; echo `"password=`$$var`"; }; f")
     }
-    $gitArgs += @('fetch', '--quiet', $Remote)
+}
+
+# Starts fetching one remote of the repo in the background, never prompting for
+# credentials (private GitHub repos get the owner's token)
+function Start-Fetch([string]$Repo, [string]$Remote) {
+    $gitArgs = @('-C', $Repo) + @(Get-CredentialArgs $Repo $Remote) + @('fetch', '--quiet', $Remote)
 
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName               = $gitExe
@@ -418,6 +439,21 @@ function Start-Fetch([string]$Repo, [string]$Remote) {
     $process.BeginErrorReadLine()
     $process.StandardInput.Close()
     return $process
+}
+
+# Pulls the repo in the foreground, with git's output shown as is (the token
+# like Start-Fetch); returns git's exit code
+function Invoke-Pull([string]$Repo, $Pull) {
+    $gitArgs = @('-C', $Repo) + @(Get-CredentialArgs $Repo $Pull.Remote) + @('pull') + @($Pull.Args)
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName        = $gitExe
+    $psi.Arguments       = ($gitArgs | ForEach-Object { ConvertTo-CommandLineArg $_ }) -join ' '
+    $psi.UseShellExecute = $false
+    $process = [System.Diagnostics.Process]::Start($psi)
+    $process.WaitForExit()
+    $exitCode = $process.ExitCode
+    $process.Dispose()
+    return $exitCode
 }
 
 # Fetch all repos in parallel (the remotes of one repo one after the other, as
@@ -471,6 +507,8 @@ if ($fetch) {
 
 $dirty = 0
 $total = 0
+# the repos that are only behind, offered for a pull at the end
+$pullable = New-Object System.Collections.Generic.List[Object]
 foreach ($repo in $repos) {
     $total++
     # @(): a one-line report comes back as a lone object, whose .Count is $null in PowerShell 5.1
@@ -486,6 +524,12 @@ foreach ($repo in $repos) {
         }
         if (Test-OnlyVmangosLocalFile $repo) {
             Write-Dim "    only $VMANGOS_LOCAL_FILE modified, expected for vmangos (not counted)"
+        }
+        $pullLine = $report | Where-Object { $_.Pull } | Select-Object -First 1
+        if ($pullLine -and @($report | Where-Object { $_.Behind }).Count -eq $report.Count) {
+            $text = $pullLine.Text
+            if (Test-OnlyVmangosLocalFile $repo) { $text += ", $VMANGOS_LOCAL_FILE stays modified" }
+            $pullable.Add([PSCustomObject]@{ Repo = $repo; Name = $name; Text = $text; Pull = $pullLine.Pull })
         }
     } elseif ($showAll) {
         $branch = git -C $repo rev-parse --abbrev-ref HEAD 2>$null
@@ -508,5 +552,35 @@ if ($total -eq 0) {
     Write-Host
     Write-Host "$dirty of $total repo(s) have changes to commit, push or pull." -ForegroundColor DarkYellow
     if (-not $fetch) { Write-Dim "Not fetched (-n), ahead/behind counts are as of the last fetch." }
+    # offer the repos that are only behind for a pull, one question for all of them
+    if ($pullable.Count -gt 0 -and -not [Console]::IsInputRedirected) {
+        Write-Host
+        Write-Host "$($pullable.Count) repo(s) only behind their remote, with nothing to commit or push:" -ForegroundColor Cyan
+        foreach ($p in $pullable) {
+            Write-Host "    $($p.Name)" -ForegroundColor Blue -NoNewline
+            Write-Dim " ($($p.Text))"
+        }
+        $answer = (Read-Host "Pull them? [y/N]").Trim().ToLower()
+        if ($answer -ne 'y' -and $answer -ne 'yes') {
+            Write-Dim "Not pulled."
+            exit 1
+        }
+        $pulled = 0
+        $failed = 0
+        foreach ($p in $pullable) {
+            Write-Host $p.Name -ForegroundColor Blue
+            if ((Invoke-Pull $p.Repo $p.Pull) -eq 0) {
+                Write-Ok "    pulled"
+                $pulled++
+            } else {
+                Write-Err "    pull failed for $($p.Name)"
+                $failed++
+            }
+        }
+        Write-Host
+        Write-Host "Pulled $pulled of $($pullable.Count) repo(s)" -ForegroundColor Cyan -NoNewline
+        if ($failed -gt 0) { Write-Err ", $failed failed." } else { Write-Host "." -ForegroundColor Cyan }
+        if ($pulled -eq $dirty) { Write-Ok "All $total repo(s) are now clean and in sync."; exit 0 }
+    }
     exit 1
 }
