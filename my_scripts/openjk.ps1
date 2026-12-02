@@ -17,7 +17,8 @@
 # a multiplayer map with bots, on a fresh config, writing qconsole.log:
 # .openjk run map=mp/ffa3 bots fresh log
 #
-# a single player level with cheats (devmap), rebuilt (Debug) and installed first:
+# a single player level with cheats (devmap), rebuilt (Debug) and installed first (a build that is
+# newer than the install is installed on its own; noinstall skips that):
 # .openjk run sp dev=t1_sour build config=Debug
 #
 # install the player model mods (D:/2024/star_wars_ja_mods/players) into the game's home first:
@@ -54,6 +55,10 @@ $CMAKE_CACHE_NAME = "CMakeCache.txt"
 $INSTALL_PREFIX_VAR = "CMAKE_INSTALL_PREFIX"
 $PORTABLE_VAR = "BuildPortableVersion"
 $CONFIGS = @("Debug", "Release", "RelWithDebInfo", "MinSizeRel")
+# Every run installs the tree first when it holds a built exe / dll newer than the last install, or
+# the last install came from another tree / config (the stamp in the install prefix records it)
+$BUILT_FILE_PATTERNS = @("*.exe", "*.dll")
+$INSTALL_STAMP_NAME = "openjk_install_stamp.txt"
 $BUILD_TIME_FORMAT = "yyyy-MM-dd HH:mm:ss"
 
 # The install prefix when no build tree names one, or when it names CMake's Windows default under
@@ -145,7 +150,8 @@ its $INSTALL_PREFIX_VAR, or $DEFAULT_INSTALL_PREFIX when that is under Program F
   tree=<dir>             this build dir instead (relative to the repo, or absolute)
   config=<name>          this config instead ($($CONFIGS -join ' / '); $DEFAULT_CONFIG when nothing is built)
   build                  cmake --build, then cmake --install ($DEFAULT_BUILD_DIR/ configured when no tree exists)
-  install                cmake --install only
+  install                cmake --install, even when the install is up to date
+  noinstall              don't install a build that is newer than the install (done on its own otherwise)
 
 Game data / mods:
   yes                    extract missing game data without asking (from <drive>:/$HDD_DATA_DIR/$($GAME_DATA_ZIPS[$JA_DIR]) / $($GAME_DATA_ZIPS[$JO_DIR]))
@@ -237,7 +243,7 @@ function Read-Options($argList) {
 	# The launch options from the script args; exits on an unknown one
 	$opts = @{
 		Help = $false; PrintOnly = $false; Game = $DEFAULT_GAME; Tree = $null; Config = $null
-		Build = $false; Install = $false; Yes = $false; Mods = $false; Renderer = $null; Mod = $null
+		Build = $false; Install = $false; NoInstall = $false; Yes = $false; Mods = $false; Renderer = $null; Mod = $null
 		Windowed = $false; Fullscreen = $false; Size = $null; NoSound = $false; Dev = $false
 		Map = $null; Bots = $false; NoBots = $false; Connect = $null; Fresh = $false; Log = $false
 		Extra = @()
@@ -261,6 +267,7 @@ function Read-Options($argList) {
 		elseif ($name -eq "config" -and ($CONFIGS -contains $value)) { $opts.Config = $CONFIGS | Where-Object { $_ -ieq $value } }
 		elseif ($name -eq "build") { $opts.Build = $true }
 		elseif ($name -eq "install") { $opts.Install = $true }
+		elseif ($name -eq "noinstall") { $opts.NoInstall = $true }
 		elseif ($name -eq "yes") { $opts.Yes = $true }
 		elseif ($name -eq "mods") { $opts.Mods = $true }
 		elseif ($RENDERERS.Contains($name)) { $opts.Renderer = $RENDERERS[$name] }
@@ -426,7 +433,33 @@ function Invoke-BuildAndInstall($opts, $game) {
 	Write-Extra "cmake --install $($game.Tree) --config $($game.Config) --prefix $($game.Prefix)"
 	& cmake --install $game.Tree --config $game.Config --prefix $game.Prefix
 	if ($LASTEXITCODE -ne 0) { Write-Err "Install failed."; exit 1 }
+	Set-Content -Path (Join-Path -Path $game.Prefix -ChildPath $INSTALL_STAMP_NAME) -Value (Get-InstallSource $game) -Encoding ascii
 	Write-Ok "Installed into $($game.Prefix)."
+}
+
+function Get-InstallSource($game) {
+	# What the install stamp records: the tree and config installed from
+	return "$([System.IO.Path]::GetFullPath($game.Tree))|$($game.Config)"
+}
+
+function Get-InstallReason($game) {
+	# Why the tree should be installed before this run, else $null: the game is not installed, the
+	# last install came from another tree / config (or predates the stamp), or a built exe / dll is
+	# newer than it. $null too when the tree holds no build of the game
+	if (-not (Test-Path -Path $game.TreeExe -PathType Leaf)) { return $null }
+	if (-not (Test-Path -Path $game.ExePath -PathType Leaf)) { return "$($game.ExeName) is not installed yet" }
+	$stamp = Join-Path -Path $game.Prefix -ChildPath $INSTALL_STAMP_NAME
+	if (-not (Test-Path -Path $stamp -PathType Leaf)) { return "no install stamp in $($game.Prefix) yet" }
+	$source = (Get-Content -Path $stamp -TotalCount 1)
+	if ($source -ne (Get-InstallSource $game)) { return "the install came from $source" }
+	$builtDir = Split-Path -Path $game.TreeExe -Parent
+	$stampTime = (Get-Item -Path $stamp).LastWriteTime
+	$newer = @(Get-ChildItem -Path (Join-Path -Path $builtDir -ChildPath "*") -File -Include $BUILT_FILE_PATTERNS -ErrorAction SilentlyContinue |
+		Where-Object { $_.LastWriteTime -gt $stampTime } | Sort-Object LastWriteTime -Descending)
+	if ($newer.Count -gt 0) {
+		return "$($newer.Count) built file(s) newer than the install ($(($newer | Select-Object -First 3 | ForEach-Object { $_.Name }) -join ', ')$(if ($newer.Count -gt 3) { ', ...' }))"
+	}
+	return $null
 }
 
 function Get-GameDataPaks($dataDir) {
@@ -605,6 +638,17 @@ if (-not (Test-Path -Path $REPO_ROOT -PathType Container)) {
 $game = Resolve-Game $options
 $launchArgs = Get-LaunchArgs $options
 
+# A build newer than the install is installed first, unless noinstall (build / install do it anyway)
+if (-not ($options.Build -or $options.Install)) {
+	$installReason = Get-InstallReason $game
+	if ($installReason -and $options.NoInstall) {
+		Write-Warn "Not installing the build in $($game.Tree) ($($game.Config)) - noinstall: $installReason."
+	} elseif ($installReason) {
+		Write-Label "The build in $($game.Tree) ($($game.Config)) is installed first: $installReason."
+		$options.Install = $true
+	}
+}
+
 if ($options.PrintOnly) {
 	# The PowerShell lines reproducing this run (the game data check is left out)
 	Write-Host
@@ -623,7 +667,7 @@ if ($options.Build -or $options.Install) {
 
 if (-not (Test-Path -Path $game.ExePath -PathType Leaf)) {
 	if (Test-Path -Path $game.TreeExe -PathType Leaf) {
-		Write-Err "$($game.ExePath) is not installed - add 'install' (cmake --install $($game.Tree) --config $($game.Config) --prefix $($game.Prefix))."
+		Write-Err "$($game.ExePath) is not installed - drop 'noinstall' (or run cmake --install $($game.Tree) --config $($game.Config) --prefix $($game.Prefix))."
 	} else {
 		Write-Err "No $($game.ExePath) and no $($game.TreeExe) - add 'build' (builds and installs $($game.Tree))."
 	}
@@ -632,9 +676,6 @@ if (-not (Test-Path -Path $game.ExePath -PathType Leaf)) {
 
 Write-Label "Using: $($game.ExePath)"
 Write-Label "  installed $((Get-Item -Path $game.ExePath).LastWriteTime.ToString($BUILD_TIME_FORMAT)) from $($game.Tree) ($($game.Config))"
-if ((Test-Path -Path $game.TreeExe -PathType Leaf) -and (Get-Item -Path $game.TreeExe).LastWriteTime -gt (Get-Item -Path $game.ExePath).LastWriteTime) {
-	Write-Warn "The build in $($game.Tree) ($($game.Config)) is newer than the install - add 'install' to install it."
-}
 Sync-GameData $options $game
 if ($options.Fresh) { Reset-FreshHome }
 if ($options.Mods) {
