@@ -255,16 +255,16 @@ Set-PSReadLineKeyHandler -ViMode Command -Chord 'y','y' -ScriptBlock {
 # {ps_profile_path}/my_scripts/trust_dirs.ps1
 # {ps_profile_path}/my_scripts/unblock_files.ps1
 $aliases = @(
-    ".cdn", ".cdc", ".cdp", ".ioq3", ".show_wifi", ".list_files", ".list_files_gui", 
-    ".list_p", ".list_pm", ".acore", ".tcore", ".wcell", ".playermap", ".mpq_server", ".openmw", 
+    ".cdn", ".cdc", ".cdp", ".ioq3", ".show_wifi", ".list_files", ".list_files_gui",
+    ".list_p", ".list_pm", ".acore", ".tcore", ".wcell", ".playermap", ".mpq_server", ".openmw",
     ".stk", ".wow", ".wowbot", ".network_devices", ".network_devices_ping",
 	".mangos", ".llama", ".sync_dots", ".docs", ".down", ".cdh", ".clean_shada",
     ".acore_update", ".tcore_update", ".gen_plant", ".gen_merm", ".git_push", ".git_pull",
-    ".cava", ".wc", ".list_mapped_drives", ".wow_wtf_update", ".wow_wtf_fix", ".wow_wtf_sync", ".mangos_update",
-    ".cmake", ".cmangos_update", ".mw", ".mww", ".mwr", ".list_colors", ".list_std_colors",
-    ".list_all_colors", ".git_ignore", ".help", ".mwd", ".search_conf", ".dump_files",
-    ".diff_shader_git", ".build", ".build_py", ".pkg", ".proc", ".copy_git_msg", ".sln",
-    ".cmake_old", ".cmake_py", ".fr", ".fr_py", ".fr_cs", ".dots", ".search_env", ".gs",
+    ".cava", ".wc", ".list_mapped_drives", ".wow_wtf_update", ".wow_wtf_fix", ".wow_wtf_sync",
+    ".mangos_update", ".cmake", ".cmangos_update", ".mw", ".mww", ".mwr", ".list_colors",
+    ".list_std_colors", ".list_all_colors", ".git_ignore", ".help", ".mwd", ".search_conf",
+    ".dump_files", ".diff_shader_git", ".build", ".build_py", ".pkg", ".proc", ".copy_git_msg",
+    ".sln", ".cmake_old", ".cmake_py", ".fr", ".fr_py", ".fr_cs", ".dots", ".search_env", ".gs",
     ".clean", ".proj_summarize", ".find_files", ".dir_sizes", ".gb", ".go_flags", ".rs_flags",
     ".geo", ".map", ".trans", ".mov", ".mov_py", ".book", ".gfx", ".utils", ".git_diff",
     ".search", ".help_old", ".srclist", ".arg_tests", ".gr", ".gp", "nvcs", ".cmake_build",
