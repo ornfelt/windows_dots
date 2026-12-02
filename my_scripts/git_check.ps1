@@ -36,8 +36,9 @@
 # insensitive, pulls them all).
 # vmangos is offered too, its Progression.h stays modified (a pull that would
 # overwrite it fails and is reported). Not asked when the input is redirected.
-# Branches in $BEHIND_IGNORED (benilla's gfx-dll-backend and trimmed-bevy) aren't
-# reported as behind their remote unless they are checked out.
+# Branches in $BEHIND_IGNORED (gfx-dll-backend and trimmed-bevy in benilla,
+# benilla-gfx and benilla-trimmed) aren't reported as behind their remote unless
+# they are checked out.
 # A fetch that takes longer than $env:GIT_CHECK_TIMEOUT seconds (default 60) is
 # stopped and warned about.
 # Exits with 1 if any repo has something to commit, push or pull, and with 2 on
@@ -136,8 +137,11 @@ $WOW_REPOS = @(
 $VMANGOS_REPO       = Join-Path $codeRootDir 'Code2\C++\core'
 $VMANGOS_LOCAL_FILE = 'src/shared/Progression.h'
 # Side branches that are left behind their remote on purpose: not reported as behind unless checked out
+$BENILLA_SIDE_BRANCHES = @('gfx-dll-backend', 'trimmed-bevy')
 $BEHIND_IGNORED = @{
-    (Join-Path $codeRootDir 'Code2\Wow\tools\benilla') = @('gfx-dll-backend', 'trimmed-bevy')
+    (Join-Path $codeRootDir 'Code2\Wow\tools\benilla')         = $BENILLA_SIDE_BRANCHES
+    (Join-Path $codeRootDir 'Code2\Wow\tools\benilla-gfx')     = $BENILLA_SIDE_BRANCHES
+    (Join-Path $codeRootDir 'Code2\Wow\tools\benilla-trimmed') = $BENILLA_SIDE_BRANCHES
 }
 # 'other' is these plus the repos in OTHER_DIRS that are in no other category
 $OTHER_REPOS = @(
