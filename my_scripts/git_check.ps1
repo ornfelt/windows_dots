@@ -18,6 +18,8 @@
 #             doesn't update them, so pushed commits can still show as not pushed
 #   -All, -a  also list the clean repos, with their branch (the default)
 #   -Quiet, -q     list only the repos with something to commit, push or pull
+#   -Pull, -p pull the repos that are only behind without asking (also when
+#             the input is redirected, e.g. from a script or an agent)
 #   -h, help  show this help
 #
 # Examples:
@@ -26,6 +28,7 @@
 #   git_check.ps1 -q dots            the dotfiles repos, without the clean ones
 #   git_check.ps1 wow other          two categories at once
 #   git_check.ps1 C:\src             every repo under C:\src, 4 levels deep
+#   git_check.ps1 -q -Pull           pull what is only behind, no question
 #
 # Known repos that don't exist (yet) or aren't git repos are skipped with a warning.
 # vmangos (Code2\C++\core) counts as clean when src/shared/Progression.h is its only
@@ -33,7 +36,7 @@
 # At the end, every repo whose checked-out branch is behind and that has nothing
 # else to report (no changes, stashes or commits that aren't pushed) is offered
 # for a pull: they're listed, then one [y/N] question (y or yes, case
-# insensitive, pulls them all).
+# insensitive, pulls them all). -Pull pulls them without the question.
 # vmangos is offered too, its Progression.h stays modified (a pull that would
 # overwrite it fails and is reported). Not asked when the input is redirected.
 # Branches in $BEHIND_IGNORED (gfx-dll-backend and trimmed-bevy in benilla,
@@ -51,6 +54,9 @@ param(
     [switch]$All,
     [Alias('q')]
     [switch]$Quiet,
+    # -Pull / -p; not $Pull, which the script uses (case-insensitively) for each branch's pull
+    [Alias('Pull', 'p')]
+    [switch]$AutoPull,
     [Alias('h')]
     [switch]$Help,
     # categories and/or directories; unknown -options end up here as well
@@ -201,6 +207,7 @@ foreach ($arg in $Targets) {
                     'n' { $fetch = $false }
                     'a' { $showAll = $true }
                     'q' { $showAll = $false }
+                    'p' { $AutoPull = $true }
                     'h' { Show-Usage; exit 0 }
                     default {
                         Write-Host "unknown option: $arg`n"
@@ -561,14 +568,14 @@ if ($total -eq 0) {
     Write-Host "$dirty of $total repo(s) have changes to commit, push or pull." -ForegroundColor DarkYellow
     if (-not $fetch) { Write-Dim "Not fetched (-n), ahead/behind counts are as of the last fetch." }
     # offer the repos that are only behind for a pull, one question for all of them
-    if ($pullable.Count -gt 0 -and -not [Console]::IsInputRedirected) {
+    if ($pullable.Count -gt 0 -and ($AutoPull -or -not [Console]::IsInputRedirected)) {
         Write-Host
         Write-Host "$($pullable.Count) repo(s) only behind their remote, with nothing to commit or push:" -ForegroundColor Cyan
         foreach ($p in $pullable) {
             Write-Host "    $($p.Name)" -ForegroundColor Blue -NoNewline
             Write-Dim " ($($p.Text))"
         }
-        $answer = (Read-Host "Pull them? [y/N]").Trim().ToLower()
+        $answer = if ($AutoPull) { 'y' } else { (Read-Host "Pull them? [y/N]").Trim().ToLower() }
         if ($answer -ne 'y' -and $answer -ne 'yes') {
             Write-Dim "Not pulled."
             exit 1
