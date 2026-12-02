@@ -147,7 +147,7 @@ $JAPLUS_TOKENS = @("japp", "japlus")
 # install_player_mods.sh runs the C fork's .sh; the manifest it writes there tells what is installed
 $PLAYER_MODS_INSTALLER = "tools/player_mods/install_player_mods.ps1"
 $PLAYER_MODS_MANIFEST = "player_mods_manifest.txt"
-$PLAYER_MODS_TOKENS = @("playermods", "pmods")
+$PLAYER_MODS_TOKENS = @("playermods", "pmods", "mods")
 $PLAYER_MODS_GAMES = @("mp", "sp", "ded")
 # The players dir: <any drive>/2024/<subpath> (the HDD's drive letter may change; openjk.ps1's
 # mods), else ~/Downloads/<subpath>
@@ -197,7 +197,7 @@ Renderer / mods:
   $($JAPLUS_TOKENS -join ' | ')         mod=$JAPLUS_MOD (JA+)
 
 Player mods (Jedi Academy: $($PLAYER_MODS_GAMES -join ', '); the C fork's $PLAYER_MODS_INSTALLER):
-  $($PLAYER_MODS_TOKENS -join ' | ')      install / update the player model mods into <home>/$GAME_DATA_DIR_NAME first (after asking;
+  $($PLAYER_MODS_TOKENS -join ' | ')  install / update the player model mods into <home>/$GAME_DATA_DIR_NAME first (after asking;
                          unchanged files are kept) - the C fork's mod list, override pk3 and modelscale.cfg
   playermods=remove      remove what the installer put into <home>/$GAME_DATA_DIR_NAME first (its manifest)
   playermods=<dir>       install from this players dir (default <drive>:/$HDD_DATA_DIR/$PLAYERS_SUBPATH, else ~/Downloads/$PLAYERS_SUBPATH)
@@ -726,7 +726,7 @@ function Sync-PlayerMods($opts, $game) {
 		}
 		if ($opts.SharedHome) {
 			# sharedhome: the C build's home belongs to the C build's own installer
-			Write-Warn "sharedhome: not touching the C build's home - install there with '.openjk run mods' (the C fork's $PLAYER_MODS_INSTALLER)."
+			Write-Warn "sharedhome: not touching the C build's home - install there with '.openjk run playermods' (the C fork's $PLAYER_MODS_INSTALLER)."
 		} elseif ($opts.PlayerMods -eq "remove") {
 			if (-not (Test-Path -Path $manifest -PathType Leaf)) {
 				Write-Label "No player mods in $dest."

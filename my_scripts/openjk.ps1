@@ -21,8 +21,10 @@
 # newer than the install is installed on its own; noinstall skips that):
 # .openjk run sp dev=t1_sour build config=Debug
 #
-# install the player model mods (D:/2024/star_wars_ja_mods/players) into the game's home first:
-# .openjk run mods dev win
+# install / update the player model mods (D:/2024/star_wars_ja_mods/players) into the game's home
+# first, and remove them again:
+# .openjk run playermods dev win
+# .openjk run playermods=remove
 #
 # a dedicated server, raw game args after the options (from the first + arg on):
 # .openjk run ded map=mp/duel1 +set g_gametype 3
@@ -100,11 +102,14 @@ $HDD_DATA_DIR = "2024"
 $GAME_DATA_ZIPS = @{ $JA_DIR = "JK_JA_GameData.zip"; $JO_DIR = "jedi_outcast_gamedata.zip" }
 $GAME_DATA_ZIP_ENTRY = "$GAME_DATA_DIR_NAME/$GAME_DATA_PATTERN"
 
-# `mods`: the fork's installer copies the player model mods into the game's home base/ (Jedi
-# Academy only); the players dir is the first of these that exists
-$MODS_INSTALLER = "tools/player_mods/install_player_mods.ps1"
-$MODS_SUBPATH = "star_wars_ja_mods/players"
-$MODS_GAMES = @("mp", "sp", "ded")
+# playermods: the fork's installer copies the player model mods into the game's home base/ (Jedi
+# Academy only) and writes a manifest there; the players dir is playermods=<dir>, else the first of
+# <any drive>/2024/<subpath> and ~/Downloads/<subpath> that exists
+$PLAYER_MODS_INSTALLER = "tools/player_mods/install_player_mods.ps1"
+$PLAYER_MODS_MANIFEST = "player_mods_manifest.txt"
+$PLAYER_MODS_SUBPATH = "star_wars_ja_mods/players"
+$PLAYER_MODS_TOKENS = @("playermods", "pmods", "mods")
+$PLAYER_MODS_GAMES = @("mp", "sp", "ded")
 
 # Launch options (Show-Help)
 $SCRIPT_INVOCATION = $MyInvocation.InvocationName
@@ -125,6 +130,7 @@ $FULLSCREEN_ARGS = @("+set", "r_fullscreen", "1")
 $LOG_ARGS = @("+set", "logfile", "2")
 $NO_BOTS_ARGS = @("+set", "bot_enable", "0")
 $NO_SOUND_ARGS = @("+set", "s_initsound", "0")
+$NO_SCALE_ARGS = @("+set", "g_modelScale", "0")
 $FRESH_HOME_DIR = Join-Path -Path $env:TEMP -ChildPath "openjk-fresh"
 # The game's own home (fs_homepath): configs, mods like japlus, qconsole.log. A portable build
 # (BuildPortableVersion) has none: it uses the game's dir
@@ -153,10 +159,15 @@ its $INSTALL_PREFIX_VAR, or $DEFAULT_INSTALL_PREFIX when that is under Program F
   install                cmake --install, even when the install is up to date
   noinstall              don't install a build that is newer than the install (done on its own otherwise)
 
-Game data / mods:
+Game data:
   yes                    extract missing game data without asking (from <drive>:/$HDD_DATA_DIR/$($GAME_DATA_ZIPS[$JA_DIR]) / $($GAME_DATA_ZIPS[$JO_DIR]))
-  mods                   install the player model mods into <home>/$GAME_DATA_DIR_NAME first ($MODS_INSTALLER;
-                         from <drive>:/$HDD_DATA_DIR/$MODS_SUBPATH; Jedi Academy only)
+
+Player mods (Jedi Academy: $($PLAYER_MODS_GAMES -join ', '); the fork's $PLAYER_MODS_INSTALLER):
+  $($PLAYER_MODS_TOKENS -join ' | ')  install / update the player model mods into <home>/$GAME_DATA_DIR_NAME first (unchanged
+                         files are kept) - the fork's mod list, override pk3 and modelscale.cfg
+  playermods=remove      remove what the installer put into <home>/$GAME_DATA_DIR_NAME first (its manifest)
+  playermods=<dir>       install from this players dir (default <drive>:/$HDD_DATA_DIR/$PLAYER_MODS_SUBPATH, else ~/Downloads/$PLAYER_MODS_SUBPATH)
+  noscale                g_modelScale 0: the mods keep their own size (no modelscale.cfg / /modelscale)
 
 Renderer / mods:
   $($RENDERERS.Keys -join ' | ')         cl_renderer $($RENDERERS.Values -join ' / ') (mp only; it is remembered in the config)
@@ -189,7 +200,7 @@ Examples:
   $SCRIPT_INVOCATION $RUN_COMMAND japp rend2 win
   $SCRIPT_INVOCATION $RUN_COMMAND map=mp/ffa3 bots fresh log
   $SCRIPT_INVOCATION $RUN_COMMAND sp dev=t1_sour build config=Debug
-  $SCRIPT_INVOCATION $RUN_COMMAND mods dev win
+  $SCRIPT_INVOCATION $RUN_COMMAND playermods dev win
   $SCRIPT_INVOCATION $RUN_COMMAND ded map=mp/duel1 +set g_gametype 3
 
 "@
@@ -243,7 +254,8 @@ function Read-Options($argList) {
 	# The launch options from the script args; exits on an unknown one
 	$opts = @{
 		Help = $false; PrintOnly = $false; Game = $DEFAULT_GAME; Tree = $null; Config = $null
-		Build = $false; Install = $false; NoInstall = $false; Yes = $false; Mods = $false; Renderer = $null; Mod = $null
+		Build = $false; Install = $false; NoInstall = $false; Yes = $false; Renderer = $null; Mod = $null
+		PlayerMods = $null; PlayersDir = $null; NoScale = $false
 		Windowed = $false; Fullscreen = $false; Size = $null; NoSound = $false; Dev = $false
 		Map = $null; Bots = $false; NoBots = $false; Connect = $null; Fresh = $false; Log = $false
 		Extra = @()
@@ -269,7 +281,12 @@ function Read-Options($argList) {
 		elseif ($name -eq "install") { $opts.Install = $true }
 		elseif ($name -eq "noinstall") { $opts.NoInstall = $true }
 		elseif ($name -eq "yes") { $opts.Yes = $true }
-		elseif ($name -eq "mods") { $opts.Mods = $true }
+		elseif ($PLAYER_MODS_TOKENS -contains $name) {
+			if (-not $value) { $opts.PlayerMods = "install" }
+			elseif ($value -ieq "remove" -or $value -ieq "uninstall") { $opts.PlayerMods = "remove" }
+			else { $opts.PlayerMods = "install"; $opts.PlayersDir = $value }
+		}
+		elseif ($name -eq "noscale") { $opts.NoScale = $true }
 		elseif ($RENDERERS.Contains($name)) { $opts.Renderer = $RENDERERS[$name] }
 		elseif ($name -eq "mod" -and $value) { $opts.Mod = $value }
 		elseif ($JAPLUS_TOKENS -contains $name) { $opts.Mod = $JAPLUS_MOD }
@@ -304,9 +321,9 @@ function Read-Options($argList) {
 		if ($ignored.Count -gt 0) { Write-Warn "$($ignored -join ', ') is multiplayer only - ignoring it for $($opts.Game)." }
 		$opts.Renderer = $null; $opts.Bots = $false; $opts.NoBots = $false; $opts.Connect = $null
 	}
-	if ($opts.Mods -and $MODS_GAMES -notcontains $opts.Game) {
-		Write-Warn "mods installs Jedi Academy mods - ignoring it for $($opts.Game)."
-		$opts.Mods = $false
+	if ($opts.PlayerMods -and $PLAYER_MODS_GAMES -notcontains $opts.Game) {
+		Write-Warn "playermods is for Jedi Academy ($($PLAYER_MODS_GAMES -join ', ')) - ignoring it for $($opts.Game)."
+		$opts.PlayerMods = $null
 	}
 	return $opts
 }
@@ -527,19 +544,48 @@ function Sync-GameData($opts, $game) {
 	Write-Label "Game data: $dataDir ($($paks -join ', '))"
 }
 
-function Get-ModsCommand($game) {
-	# The PowerShell line installing the player mods into the game's home base/, else $null (with
-	# a warning) when the installer or the players dir is missing
-	$installer = Join-Path -Path $REPO_ROOT -ChildPath $MODS_INSTALLER
-	$players = Find-HddFile $MODS_SUBPATH
+function Get-PlayerModsCommand($opts, $game) {
+	# The PowerShell line installing (or removing) the player mods in the game's home base/, else
+	# $null (with a warning) when the installer or the players dir is missing
+	$installer = Join-Path -Path $REPO_ROOT -ChildPath $PLAYER_MODS_INSTALLER
+	$dest = Join-Path -Path $game.HomeDir -ChildPath $GAME_DATA_DIR_NAME
+	if (-not (Test-Path -Path $installer -PathType Leaf)) { Write-Warn "No $PLAYER_MODS_INSTALLER in $REPO_ROOT - not touching the player mods."; return $null }
+	if ($opts.PlayerMods -eq "remove") { return "& $(Format-ShellArg $installer) -Dest $(Format-ShellArg $dest) -Uninstall" }
+	$players = $opts.PlayersDir
+	if (-not $players) { $players = Find-HddFile $PLAYER_MODS_SUBPATH }
 	if (-not $players) {
-		$downloads = Join-Path -Path (Join-Path -Path $HOME -ChildPath "Downloads") -ChildPath $MODS_SUBPATH
+		$downloads = Join-Path -Path (Join-Path -Path $HOME -ChildPath "Downloads") -ChildPath $PLAYER_MODS_SUBPATH
 		if (Test-Path -Path $downloads -PathType Container) { $players = $downloads }
 	}
-	if (-not (Test-Path -Path $installer -PathType Leaf)) { Write-Warn "No $MODS_INSTALLER in $REPO_ROOT - not installing the mods."; return $null }
-	if (-not $players) { Write-Warn "No <drive>:/$HDD_DATA_DIR/$MODS_SUBPATH or ~/Downloads/$MODS_SUBPATH - not installing the mods."; return $null }
-	$dest = Join-Path -Path $game.HomeDir -ChildPath $GAME_DATA_DIR_NAME
+	if (-not $players -or -not (Test-Path -Path $players -PathType Container)) {
+		Write-Warn "No $(if ($players) { $players } else { "<drive>:/$HDD_DATA_DIR/$PLAYER_MODS_SUBPATH or ~/Downloads/$PLAYER_MODS_SUBPATH" }) - not installing the player mods."
+		return $null
+	}
 	return "& $(Format-ShellArg $installer) -Players $(Format-ShellArg $players) -Dest $(Format-ShellArg $dest) -Game $(Format-ShellArg $game.GameDir)"
+}
+
+function Sync-PlayerMods($opts, $game) {
+	# playermods: installs / updates (or removes) the player mods in <home>/base through the fork's
+	# installer; reports what is installed either way (Jedi Academy only)
+	if ($PLAYER_MODS_GAMES -notcontains $opts.Game) { return }
+	$dest = Join-Path -Path $game.HomeDir -ChildPath $GAME_DATA_DIR_NAME
+	$manifest = Join-Path -Path $dest -ChildPath $PLAYER_MODS_MANIFEST
+	if ($opts.PlayerMods -eq "remove" -and -not (Test-Path -Path $manifest -PathType Leaf)) {
+		Write-Label "No player mods in $dest."
+	} elseif ($opts.PlayerMods) {
+		$command = Get-PlayerModsCommand $opts $game
+		if ($command) {
+			if ($opts.PlayerMods -eq "install") { New-Item -ItemType Directory -Force -Path $dest | Out-Null }
+			Write-Extra $command
+			Invoke-Expression $command
+		}
+	}
+	if (Test-Path -Path $manifest -PathType Leaf) {
+		$count = @(Get-Content -Path $manifest | Where-Object { $_ -notmatch '^#' }).Count
+		Write-Label "Player mods: $count files in $dest ($PLAYER_MODS_MANIFEST)$(if ($opts.NoScale) { ' - g_modelScale 0' })"
+	} elseif ($opts.PlayerMods -eq "install") {
+		Write-Warn "Player mods: none in $dest."
+	}
 }
 
 function Get-LaunchArgs($opts) {
@@ -557,6 +603,7 @@ function Get-LaunchArgs($opts) {
 	if ($opts.NoSound) { $launchArgs += $NO_SOUND_ARGS }
 	if ($opts.Log) { $launchArgs += $LOG_ARGS }
 	if ($opts.NoBots) { $launchArgs += $NO_BOTS_ARGS }
+	if ($opts.NoScale) { $launchArgs += $NO_SCALE_ARGS }
 
 	if ($opts.Connect) {
 		if ($opts.Map) { Write-Warn "connect joins a server - ignoring the map." }
@@ -655,7 +702,7 @@ if ($options.PrintOnly) {
 	Write-Extra "# $SCRIPT_INVOCATION $(($args | ForEach-Object { Format-ShellArg ([string]$_) }) -join ' ')"
 	foreach ($line in (Get-BuildCommands $options $game)) { Write-Extra $line }
 	if ($options.Fresh) { Write-Extra "Remove-Item -Recurse -Force $(Format-ShellArg $FRESH_HOME_DIR) -ErrorAction SilentlyContinue" }
-	if ($options.Mods) { $modsCommand = Get-ModsCommand $game; if ($modsCommand) { Write-Extra $modsCommand } }
+	if ($options.PlayerMods) { $modsCommand = Get-PlayerModsCommand $options $game; if ($modsCommand) { Write-Extra $modsCommand } }
 	Write-Extra "Push-Location $(Format-ShellArg $game.GameDir); & .\$($game.ExeName)$(if ($launchArgs.Count -gt 0) { ' ' + (($launchArgs | ForEach-Object { Format-ShellArg $_ }) -join ' ') }); Pop-Location"
 	exit 0
 }
@@ -678,13 +725,7 @@ Write-Label "Using: $($game.ExePath)"
 Write-Label "  installed $((Get-Item -Path $game.ExePath).LastWriteTime.ToString($BUILD_TIME_FORMAT)) from $($game.Tree) ($($game.Config))"
 Sync-GameData $options $game
 if ($options.Fresh) { Reset-FreshHome }
-if ($options.Mods) {
-	$modsCommand = Get-ModsCommand $game
-	if ($modsCommand) {
-		Write-Extra $modsCommand
-		Invoke-Expression $modsCommand
-	}
-}
+Sync-PlayerMods $options $game
 Write-Label "Home (fs_homepath): $($game.HomeDir)$(if ($game.Portable -and -not $options.Fresh) { ' (portable build: the game dir)' })"
 
 Write-Host
