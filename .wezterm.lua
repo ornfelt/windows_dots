@@ -1703,6 +1703,20 @@ table.insert(config.keys, {
   end),
 })
 
+-- Bring out / put away the OpenWhip style whip cursor: it follows the mouse,
+-- left click cracks it and knocks the text it hits about (on screen only).
+-- Like smear_cursor only the custom wezterm build knows about it, so it is
+-- guarded by the flag that only that build sets. config.whip_cursor = { ... }
+-- tweaks it; the defaults are made for gruvbox dark.
+-- bind leader-W: act.ToggleWhipCursor
+if wezterm.has_whip_cursor then
+  table.insert(config.keys, {
+    key = "W",
+    mods = "LEADER|SHIFT",
+    action = wezterm.action.ToggleWhipCursor,
+  })
+end
+
 --config.default_gui_startup_args = { 'connect', 'unix' }
 if wezterm.target_triple == 'x86_64-pc-windows-msvc' or wezterm.target_triple == 'x86_64-pc-windows-gnu' then
   --config.default_prog = { 'pwsh.exe', '-NoLogo' }
