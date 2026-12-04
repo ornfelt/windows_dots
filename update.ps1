@@ -134,6 +134,26 @@ if (Test-Path -Path $claudeDir) {
     Write-Host "`nClaude directory '$claudeDir' does not exist. Skipping Claude files." -ForegroundColor DarkYellow
 }
 
+# Copy GitHub Copilot CLI files (settings and the wezterm status hooks)
+$copilotDir = Join-Path $env:USERPROFILE ".copilot"
+
+if (Test-Path -Path $copilotDir) {
+    $copilotSettingsFile = ".\.copilot\settings.json"
+    $copilotHooksDir = ".\.copilot\hooks"
+
+    if (Test-Path -Path $copilotSettingsFile) {
+        Copy-Item -Path $copilotSettingsFile -Destination $copilotDir -Force
+    }
+
+    if (Test-Path -Path $copilotHooksDir) {
+        Copy-Item -Path $copilotHooksDir -Destination $copilotDir -Recurse -Force
+    }
+
+    Write-Host "`nCopilot files copied successfully to '$copilotDir'." -ForegroundColor Cyan
+} else {
+    Write-Host "`nCopilot directory '$copilotDir' does not exist. Skipping Copilot files." -ForegroundColor DarkYellow
+}
+
 # ------------------------------------------------------------
 # Copy vscode files
 

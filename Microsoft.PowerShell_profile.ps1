@@ -259,7 +259,7 @@ $aliases = @(
     ".list_p", ".list_pm", ".acore", ".tcore", ".wcell", ".playermap", ".mpq_server", ".openmw",
     ".stk", ".wow", ".wowbot", ".network_devices", ".network_devices_ping",
 	".mangos", ".llama", ".sync_dots", ".docs", ".down", ".cdh", ".clean_shada",
-    ".acore_update", ".tcore_update", ".gen_plant", ".gen_merm", ".git_push", ".git_pull",
+    ".acore_update", ".tcore_update", ".gen_plant", ".gen_merm", ".git_push", ".git_pull", ".git_commit",
     ".cava", ".wc", ".list_mapped_drives", ".wow_wtf_update", ".wow_wtf_fix", ".wow_wtf_sync",
     ".mangos_update", ".cmake", ".cmangos_update", ".mw", ".mww", ".mwr", ".list_colors",
     ".list_std_colors", ".list_all_colors", ".git_ignore", ".help", ".mwd", ".search_conf",
@@ -270,7 +270,7 @@ $aliases = @(
     ".search", ".help_old", ".srclist", ".arg_tests", ".gr", ".gp", "nvcs", ".cmake_build",
     ".audit_diff_commit_info", ".audit_diff_restore", ".gen_commit_msg", ".kill_nvim_servers",
     ".gc", ".gcp", ".gd", ".do_the_thing", ".keycast", ".sql", ".ssms", ".ccs", ".cci",
-    ".pc_info", ".display_info", ".cmake_helper", ".module_sync", ".db_helper", ".git_status",
+    ".cos", ".coi", ".pc_info", ".display_info", ".cmake_helper", ".module_sync", ".db_helper", ".git_status",
     ".git_check", ".hash_pc", ".ioq3rs", ".benilla", ".cenilla", ".script_helper", "wezswitch",
     ".opend2", ".d2x", ".openjk", ".openjk_rs"
 )
@@ -718,6 +718,30 @@ function .cc {
 
     $env:CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP = "1"
     claude --permission-mode auto @args
+}
+
+# The Copilot CLI takes GH_TOKEN/GITHUB_TOKEN over your own login, and env.ps1 puts a
+# classic PAT (which it rejects) in GITHUB_TOKEN, so start it without those two.
+function copilot {
+    $saved = @{}
+    foreach ($name in 'GH_TOKEN', 'GITHUB_TOKEN') {
+        $value = [Environment]::GetEnvironmentVariable($name, 'Process')
+        if ($null -ne $value) {
+            $saved[$name] = $value
+            [Environment]::SetEnvironmentVariable($name, $null, 'Process')
+        }
+    }
+    try {
+        $exe = Get-Command copilot -CommandType ExternalScript, Application -ErrorAction Stop | Select-Object -First 1
+        if ($MyInvocation.ExpectingInput) { $input | & $exe @args } else { & $exe @args }
+    } finally {
+        foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name], 'Process') }
+    }
+}
+
+# Model, effort and theme come from ~/.copilot/settings.json
+function .co {
+    copilot --allow-all @args
 }
 
 # For wezterm cwd
