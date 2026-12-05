@@ -80,3 +80,25 @@ if [ -d "$claude_dest" ]; then
 else
     write_warn "Skipping Claude hooks: $claude_dest does not exist."
 fi
+
+# ------------------------------------------------------------
+# Copy GitHub Copilot CLI files (settings and the wezterm status hooks), same
+# as update.ps1: only when Copilot has a ~/.copilot dir on this machine
+
+copilot_dest="$HOME/.copilot"
+
+if [ -d "$copilot_dest" ]; then
+    write_info_alt "Copying Copilot files..."
+
+    if [ -f "./.copilot/settings.json" ]; then
+        cp "./.copilot/settings.json" "$copilot_dest/"
+    fi
+
+    if [ -d "./.copilot/hooks" ]; then
+        cp -r "./.copilot/hooks" "$copilot_dest/"
+    fi
+
+    write_ok "Copilot files copied successfully to $copilot_dest"
+else
+    write_warn "Skipping Copilot files: $copilot_dest does not exist."
+fi
