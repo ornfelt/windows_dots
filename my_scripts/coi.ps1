@@ -4,6 +4,7 @@
 # quota, red from 90 %, grey while there is an error and no data. A flag is appended
 # while an open Copilot CLI session waits for you (a permission prompt or ask_user).
 # Without VT support in the console the colours become Magenta, Yellow, Red and Gray.
+# Linux counterpart: ~/.local/bin/my_scripts/2025/coi.sh.
 #
 # The parts:
 #   business      the Copilot plan
