@@ -5,6 +5,10 @@ param(
     [switch]$OutputOnly,
     [Alias('h')]
     [switch]$Help,
+    # Only these files, directories or git pathspec patterns are staged and committed
+    [Alias('p')]
+    [ValidateNotNullOrEmpty()]
+    [string[]]$Path,
     # Everything else is the commit message, so quoting it is optional
     [Parameter(Position = 0, ValueFromRemainingArguments = $true)]
     [string[]]$Message
@@ -19,10 +23,10 @@ $AllowedOwners = @('ornfelt', 'archornf')
 function Show-Usage {
     $scriptName = Split-Path -Leaf $PSCommandPath
     Write-Host @"
-Usage: $scriptName [-Force] [-OutputOnly] <commit message>
+Usage: $scriptName [-Force] [-OutputOnly] [-Path <path>[,<path>...]] <commit message>
        $scriptName help | --help | -h
 
-Stage everything (git add -A) and commit it as
+Stage everything (git add -A), or only the -Path paths, and commit it as
 $CommitName <$CommitEmail>, whatever user.name / user.email the git config
 says. Refuses to run when origin is not a GitHub repo of
 $($AllowedOwners -join ' / ').
@@ -30,11 +34,18 @@ $($AllowedOwners -join ' / ').
 Options:
   -Force (-f)       Commit anyway when origin is not one of those repos (warns).
   -OutputOnly (-o)  Print the commands instead of running them.
+  -Path (-p)        Stage and commit only these files, directories or git
+                    pathspec patterns, comma separated and relative to the
+                    current directory. Other changes stay out of the commit,
+                    also ones that are already staged.
   -Help, -h, help   Show this help.
 
 Examples:
   $scriptName "Fix the thing"
   $scriptName fix the thing
+  $scriptName -Path scripts/foo "Add the foo script"
+  $scriptName -p notes,'*.md' Update the notes
+  $scriptName -p ':!notes' Commit everything but the notes
 "@
 }
 
@@ -115,8 +126,29 @@ if ($overridingEnvVars) {
     Write-Warning "$($overridingEnvVars -join ', ') set in the environment; git uses those instead of $CommitName <$CommitEmail>."
 }
 
-$addCommand = 'git add -A'
+# Quotes an argument in the printed commands when a shell would need it
+function Format-Argument {
+    param([string]$Text)
+    if ($Text -match '^[\w./\\:+=-]+$') {
+        return $Text
+    }
+    return "'" + ($Text -replace "'", "''") + "'"
+}
+
+# With -Path, git commit gets the paths too, so it leaves out whatever else
+# is staged. A trailing \ is dropped: Windows PowerShell quotes paths with
+# spaces when passing them to git, and "dir\" would escape the closing quote.
+$pathArgs = @()
+if ($PSBoundParameters.ContainsKey('Path')) {
+    $pathArgs = @('--') + @($Path | ForEach-Object { $_ -replace '(?<=[^\\/:])[\\/]+$', '' })
+}
+$addArgs = @('add', '-A') + $pathArgs
+
+$addCommand = 'git ' + (($addArgs | ForEach-Object { Format-Argument $_ }) -join ' ')
 $commitDisplay = "git $($identity -join ' ') commit -m `"$($commitMessage -replace '"', '\"')`""
+if ($pathArgs.Count -gt 0) {
+    $commitDisplay += ' ' + (($pathArgs | ForEach-Object { Format-Argument $_ }) -join ' ')
+}
 
 if ($OutputOnly) {
     Write-Output $addCommand
@@ -125,9 +157,22 @@ if ($OutputOnly) {
 }
 
 Write-Host "Executing: $addCommand"
-git add -A
+git @addArgs
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
+}
+
+# git commit's own "nothing to commit" would list the changes outside -Path,
+# as if those were the problem
+if ($pathArgs.Count -gt 0) {
+    git diff --cached --quiet @pathArgs
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "Nothing to commit in $($Path -join ', ')." -ForegroundColor Red
+        exit 1
+    }
+    if ($LASTEXITCODE -ne 1) {
+        exit $LASTEXITCODE
+    }
 }
 
 # The message goes through a UTF-8 file (-F) rather than -m: Windows
@@ -137,7 +182,7 @@ $messageFile = [System.IO.Path]::GetTempFileName()
 try {
     [System.IO.File]::WriteAllText($messageFile, $commitMessage, (New-Object System.Text.UTF8Encoding $false))
     Write-Host "Executing: $commitDisplay"
-    git @identity commit -F $messageFile
+    git @identity commit -F $messageFile @pathArgs
     $commitExitCode = $LASTEXITCODE
 } finally {
     Remove-Item -LiteralPath $messageFile -Force -ErrorAction SilentlyContinue
