@@ -701,5 +701,7 @@ Write-Host
 #echo "$path/mangosd.exe"
 #Invoke-Expression "$path/realmd.exe;"
 
-Write-Extra "$path/realmd.exe; $path/mangosd.exe"
+Write-Label "Each in its own terminal:"
+Write-Extra "$path/realmd.exe"
+Write-Extra "$path/mangosd.exe"
 #Invoke-Expression "$path\mangosd.exe"
