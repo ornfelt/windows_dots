@@ -4,7 +4,7 @@
 # Also lists branches that are behind their upstream (or, without one, the
 # branch of the same name on the remote), i.e. that have something to pull.
 #
-#   git_check.ps1 [-NoFetch] [-All|-Quiet] [CATEGORY|DIR...]
+#   git_check.ps1 [-NoFetch] [-All|-Quiet] [-List] [CATEGORY|DIR...]
 #
 #   CATEGORY  which of the known repos to check (case insensitive, can be combined)
 #               all          everything (the default without CATEGORY and DIR)
@@ -20,6 +20,8 @@
 #   -Quiet, -q     list only the repos with something to commit, push or pull
 #   -Pull, -p pull the repos that are only behind without asking (also when
 #             the input is redirected, e.g. from a script or an agent)
+#   -List, -l only print the repos that would be checked, one per line (no
+#             fetch, no checks; the skip warnings still show up)
 #   -h, help  show this help
 #
 # Examples:
@@ -29,6 +31,7 @@
 #   git_check.ps1 wow other          two categories at once
 #   git_check.ps1 C:\src             every repo under C:\src, 4 levels deep
 #   git_check.ps1 -q -Pull           pull what is only behind, no question
+#   git_check.ps1 -l wow             only list the WoW repos
 #
 # Known repos that don't exist (yet) or aren't git repos are skipped with a warning.
 # vmangos (Code2\C++\core) counts as clean when src/shared/Progression.h is its only
@@ -57,6 +60,9 @@ param(
     # -Pull / -p; not $Pull, which the script uses (case-insensitively) for each branch's pull
     [Alias('Pull', 'p')]
     [switch]$AutoPull,
+    # only print the repos (-List / -l)
+    [Alias('l')]
+    [switch]$List,
     [Alias('h')]
     [switch]$Help,
     # categories and/or directories; unknown -options end up here as well
@@ -198,6 +204,7 @@ if ($Help) { Show-Usage; exit 0 }
 foreach ($arg in $Targets) {
     switch ($arg.ToLower()) {
         { $_ -in 'help', '--help' } { Show-Usage; exit 0 }
+        '--list'   { $List = $true; break }
         'all'      { $want['term'] = 1; $want['dots'] = 1; $want['wow'] = 1; $want['other'] = 1; break }
         { $_ -in 'wow', 'dots', 'other' } { $want[$_] = 1; break }
         { $_ -in 'term', 'terminal' } { $want['term'] = 1; break }
@@ -210,6 +217,7 @@ foreach ($arg in $Targets) {
                     'a' { $showAll = $true }
                     'q' { $showAll = $false }
                     'p' { $AutoPull = $true }
+                    'l' { $List = $true }
                     'h' { Show-Usage; exit 0 }
                     default {
                         Write-Host "unknown option: $arg`n"
@@ -288,6 +296,11 @@ if ($want['other']) {
     foreach ($dir in $OTHER_DIRS) {
         foreach ($repo in Find-ReposSorted $dir) { Add-Repo $repo }
     }
+}
+
+if ($List) {
+    $repos
+    exit 0
 }
 
 # One colored line of a repo's report; behind lines say so, and the one of the
