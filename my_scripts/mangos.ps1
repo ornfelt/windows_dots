@@ -602,7 +602,7 @@ if ($server -eq "mangoszero") {
 	$fallbackPath = "~/cmangos/run/bin"
 	$requiredDirs = $MANGOS_CLASSIC_REQUIRED_DIRS
 	$optionalDirs = $NO_OPTIONAL_DIRS
-	$localDataPath = $null
+	$localDataPath = "$LOCAL_DATA_ROOT/mangos_classic_win"
 
 } elseif ($server -eq "cmangos-tbc") {
 	Write-Alt "Cmangos tbc chosen..."
