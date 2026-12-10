@@ -602,7 +602,7 @@ if ($server -eq "mangoszero") {
 	$fallbackPath = "~/cmangos/run/bin"
 	$requiredDirs = $MANGOS_CLASSIC_REQUIRED_DIRS
 	$optionalDirs = $NO_OPTIONAL_DIRS
-	$localDataPath = $null
+	$localDataPath = "$LOCAL_DATA_ROOT/mangos_classic_win"
 
 } elseif ($server -eq "cmangos-tbc") {
 	Write-Alt "Cmangos tbc chosen..."
@@ -653,7 +653,9 @@ if ($server -eq "mangoszero") {
 Write-Host
 Test-MySqlClient $path $expectedMySqlDll
 
-if ($server -eq "cmangos-tbc") {
+# cmangos (classic / tbc): the anticheat (Warden) and the realmd version check block the custom clients
+if ($server -eq "cmangos-tbc" -or $server -eq "cmangos") {
+	$customClient = if ($server -eq "cmangos") { "benilla / cenilla" } else { "wow_client (wc)" }
     Write-Host
 
 	if (Test-Path "anticheat.conf") {
@@ -671,17 +673,17 @@ if ($server -eq "cmangos-tbc") {
 			Write-Warn "[AnticheatConf] was not found in anticheat.conf."
 		} else {
 			$sectionLines = $anticheatLines | Select-Object -Skip ($anticheatSection + 1) -First 20
-			Test-DisabledSetting $sectionLines "Enable" "anticheat.conf" "wow_client (wc)"
+			Test-DisabledSetting $sectionLines "Enable" "anticheat.conf" $customClient
 		}
 
-		Test-DisabledSetting $anticheatLines "Warden.Enable" "anticheat.conf" "wow_client (wc)"
+		Test-DisabledSetting $anticheatLines "Warden.Enable" "anticheat.conf" $customClient
 	} else {
 		Write-Label "anticheat.conf was not found."
 	}
 
 	if (Test-Path "realmd.conf") {
 		$realmdLines = Get-Content "realmd.conf"
-		Test-DisabledSetting $realmdLines "StrictVersionCheck" "realmd.conf" "wow_client (wc)"
+		Test-DisabledSetting $realmdLines "StrictVersionCheck" "realmd.conf" $customClient
 	} else {
 		Write-Warn "realmd.conf was not found."
 	}
@@ -701,5 +703,7 @@ Write-Host
 #echo "$path/mangosd.exe"
 #Invoke-Expression "$path/realmd.exe;"
 
-Write-Extra "$path/realmd.exe; $path/mangosd.exe"
+Write-Label "Each in its own terminal:"
+Write-Extra "$path/realmd.exe"
+Write-Extra "$path/mangosd.exe"
 #Invoke-Expression "$path\mangosd.exe"
