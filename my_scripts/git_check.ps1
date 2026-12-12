@@ -45,6 +45,10 @@
 # Branches in $BEHIND_IGNORED (gfx-dll-backend and trimmed-bevy in benilla,
 # benilla-gfx and benilla-trimmed, plus main in the latter two) aren't reported
 # as behind their remote unless they are checked out.
+# Branches matching $PR_BRANCHES (fix-* in classic-db and tbc-db: pull requests
+# to cmangos, pushed to my fork and tracking upstream/master) aren't reported as
+# behind or ahead of their upstream unless they are checked out; commits of
+# theirs that are on no remote still are.
 # A fetch that takes longer than $env:GIT_CHECK_TIMEOUT seconds (default 60) is
 # stopped and warned about.
 # Exits with 1 if any repo has something to commit, push or pull, and with 2 on
@@ -159,6 +163,12 @@ $BEHIND_IGNORED = @{
     (Join-Path $codeRootDir 'dev\wow\benilla')         = $BENILLA_SIDE_BRANCHES
     (Join-Path $codeRootDir 'dev\wow\benilla-gfx')     = $BENILLA_COPY_SIDE_BRANCHES
     (Join-Path $codeRootDir 'dev\wow\benilla-trimmed') = $BENILLA_COPY_SIDE_BRANCHES
+}
+# Pull request branches (-like patterns): pushed to my fork, they track the upstream they're meant for and stay
+# ahead of / behind it until merged; not reported against it unless checked out
+$PR_BRANCHES = @{
+    (Join-Path $codeRootDir 'dev\cpp\classic-db') = @('fix-*')
+    (Join-Path $codeRootDir 'dev\cpp\tbc-db')     = @('fix-*')
 }
 # 'other' is these plus the repos in OTHER_DIRS that are in no other category
 $OTHER_REPOS = @(
@@ -327,11 +337,11 @@ function Test-OnlyVmangosLocalFile([string]$Repo) {
     return $modified.Count -eq 1 -and $modified[0] -eq $VMANGOS_LOCAL_FILE
 }
 
-# The branches of the repo in $BEHIND_IGNORED, nothing if it has none
-function Get-BehindIgnored([string]$Repo) {
+# The repo's entry in a table keyed by repo dir ($BEHIND_IGNORED, $PR_BRANCHES), nothing if it has none
+function Get-RepoEntry([hashtable]$Table, [string]$Repo) {
     $fullRepo = [IO.Path]::GetFullPath($Repo).TrimEnd('\')
-    foreach ($key in $BEHIND_IGNORED.Keys) {
-        if ([IO.Path]::GetFullPath($key).TrimEnd('\') -eq $fullRepo) { return $BEHIND_IGNORED[$key] }
+    foreach ($key in $Table.Keys) {
+        if ([IO.Path]::GetFullPath($key).TrimEnd('\') -eq $fullRepo) { return $Table[$key] }
     }
 }
 
@@ -363,12 +373,14 @@ function Get-RepoReport([string]$Repo) {
     if ($remotes.Count -eq 0) {
         $out.Add((New-Line "no remote, nothing is pushed anywhere" Red))
     } else {
-        $behindIgnored = @(Get-BehindIgnored $Repo)
+        $behindIgnored = @(Get-RepoEntry $BEHIND_IGNORED $Repo)
+        $prPatterns = @(Get-RepoEntry $PR_BRANCHES $Repo)
         $current = git -C $Repo symbolic-ref -q --short HEAD 2>$null
         $refs = @(git -C $Repo for-each-ref refs/heads --format='%(refname:short)%09%(upstream)%09%(upstream:short)')
         foreach ($line in $refs) {
             $branch, $upstreamRef, $upstream = $line -split "`t"
             $branchRef = "refs/heads/$branch"
+            $isPrBranch = $branch -ne $current -and @($prPatterns | Where-Object { $branch -like $_ }).Count -gt 0
             $behind = 0
             $hasUpstream = $false
             if ($upstream) {
@@ -377,7 +389,11 @@ function Get-RepoReport([string]$Repo) {
             }
             if ($hasUpstream) {
                 $ahead, $behind = Get-AheadBehind $Repo $branchRef $upstreamRef
-                if ($upstreamRef -like 'refs/remotes/*') {
+                if ($isPrBranch) {
+                    # ahead of the upstream it's meant for: only commits that aren't on my fork either count
+                    $ahead = [int](git -C $Repo rev-list --count $branchRef --not --remotes)
+                    if ($ahead -gt 0) { $out.Add((New-Line "${branch}: $ahead commit(s) not on any remote (pull request branch)" Red)) }
+                } elseif ($upstreamRef -like 'refs/remotes/*') {
                     if ($ahead -gt 0) { $out.Add((New-Line "${branch}: $ahead commit(s) not pushed to $upstream" Red)) }
                 } else {
                     # tracks a local branch, so being ahead of it says nothing about the remotes
@@ -399,7 +415,7 @@ function Get-RepoReport([string]$Repo) {
                     }
                 }
             }
-            if ($branch -in $behindIgnored -and $branch -ne $current) { $behind = 0 }
+            if (($branch -in $behindIgnored -and $branch -ne $current) -or $isPrBranch) { $behind = 0 }
             if ($behind -gt 0) {
                 $pull = $null
                 if ($branch -eq $current) {
