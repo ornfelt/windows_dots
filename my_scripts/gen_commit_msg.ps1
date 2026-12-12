@@ -5,6 +5,6 @@ if ([string]::IsNullOrWhiteSpace($codeRootDir)) {
     exit 1
 }
 
-#python "$codeRootDir/Code2/General/utils/ai/git_commit_msg/gen_commit_msg.py"
+#python "$codeRootDir/dev/x/utils/ai/git_commit_msg/gen_commit_msg.py"
 # Forward all script arguments to python
-python "$codeRootDir/Code2/General/utils/ai/git_commit_msg/gen_commit_msg.py" @args
+python "$codeRootDir/dev/x/utils/ai/git_commit_msg/gen_commit_msg.py" @args

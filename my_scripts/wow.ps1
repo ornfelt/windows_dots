@@ -11,11 +11,11 @@ $WORLD_PROCS = @("mangosd", "worldserver")
 $REALM_PROCS = @("realmd", "authserver")
 
 # Server binary path patterns -> name and expansion (tbc checked before plain cmangos)
-# The local checkouts don't carry the server name: vmangos is Code2\C++\core, MangosZero Code2\C++\server
+# The local checkouts don't carry the server name: vmangos is dev\cpp\core, MangosZero dev\cpp\server
 $SERVER_TYPES = @(
     @{ Patterns = @("*cmangos-tbc*", "*mangos-tbc*");               Name = "mangos-tbc";     Expansion = "tbc" },
-    @{ Patterns = @("*mangoszero*", "*mangos-zero*", "*\Code2\C++\server\*"); Name = "mangoszero"; Expansion = "classic" },
-    @{ Patterns = @("*vmangos*", "*\Code2\C++\core\*");             Name = "vmangos";        Expansion = "classic" },
+    @{ Patterns = @("*mangoszero*", "*mangos-zero*", "*\dev\cpp\server\*"); Name = "mangoszero"; Expansion = "classic" },
+    @{ Patterns = @("*vmangos*", "*\dev\cpp\core\*");             Name = "vmangos";        Expansion = "classic" },
     @{ Patterns = @("*cmangos*", "*mangos-classic*");               Name = "mangos-classic"; Expansion = "classic" },
     @{ Patterns = @("*acore*", "*azerothcore*");                    Name = "azerothcore";    Expansion = "wotlk" },
     @{ Patterns = @("*tcore*", "*trinitycore*", "*trinity*");       Name = "trinitycore";    Expansion = "wotlk" }

@@ -307,20 +307,20 @@ Register-ArgumentCompleter -CommandName '.git_check_repos', 'git_check_repos.ps1
 
 # wez, wec, rim and keepawake build their paths from $env:code_root_dir
 if (-not $env:code_root_dir) {
-    Write-ProfileSetupHint "env var code_root_dir is not set - wez, wec and rim are disabled and keepawake will not work. Set it with: setx code_root_dir <dir holding Code2> (then restart the shell)"
+    Write-ProfileSetupHint "env var code_root_dir is not set - wez, wec and rim are disabled and keepawake will not work. Set it with: setx code_root_dir <dir holding dev> (then restart the shell)"
 }
 
 # `wez` runs the custom wezterm launcher from the wezterm checkout, the same way
 # `nvcs` runs its script. It lives outside my_scripts, so it gets its own alias.
 # `wez help` prints its usage.
-$WeztermRunScript = if ($env:code_root_dir) { Join-Path $env:code_root_dir 'Code2\Rust\wezterm\run-custom-wezterm.ps1' }
+$WeztermRunScript = if ($env:code_root_dir) { Join-Path $env:code_root_dir 'dev\rs\wezterm\run-custom-wezterm.ps1' }
 if ($WeztermRunScript -and (Test-Path $WeztermRunScript)) {
     Set-Alias -Name wez -Value $WeztermRunScript
 }
 
 # `wec` does the same for WecTerm, the C port of wezterm, from its checkout.
 # `wec help` prints its usage.
-$WectermRunScript = if ($env:code_root_dir) { Join-Path $env:code_root_dir 'Code2\C\WecTerm\run-custom-wecterm.ps1' }
+$WectermRunScript = if ($env:code_root_dir) { Join-Path $env:code_root_dir 'dev\c\WecTerm\run-custom-wecterm.ps1' }
 if ($WectermRunScript -and (Test-Path $WectermRunScript)) {
     Set-Alias -Name wec -Value $WectermRunScript
 }
@@ -328,7 +328,7 @@ if ($WectermRunScript -and (Test-Path $WectermRunScript)) {
 # `rim` runs rim, the Rust port of Neovim, from its checkout, building the
 # release layout first when there is none. Other arguments go to rim;
 # `rim help` prints the launcher's usage.
-$RimRunScript = if ($env:code_root_dir) { Join-Path $env:code_root_dir 'Code2\Rust\rim\run-rim.ps1' }
+$RimRunScript = if ($env:code_root_dir) { Join-Path $env:code_root_dir 'dev\rs\rim\run-rim.ps1' }
 if ($RimRunScript -and (Test-Path $RimRunScript)) {
     Set-Alias -Name rim -Value $RimRunScript
 }
@@ -696,7 +696,7 @@ Set-Alias pushd Set-LocationWithStack -Option AllScope -Force
 Set-Alias popd Pop-DirStack -Option AllScope -Force
 
 function run_keepawake {
-    python "$env:code_root_dir\Code2\C#\wowbot\keep_awake.py" @args
+    python "$env:code_root_dir\dev\cs\wowbot\keep_awake.py" @args
 }
 Set-Alias -Name keepawake -Value run_keepawake -Scope Global
 
@@ -753,7 +753,7 @@ function prompt {
     if ($p.Provider.Name -eq "FileSystem") {
         $ansi_escape = [char]27
         $provider_path = $p.ProviderPath -Replace "\\", "/"
-        # WezTerm parses this payload as a URI, so a raw '#' (Code2/C#/...) would
+        # WezTerm parses this payload as a URI, so a raw '#' (dev/cs/...) would
         # start a fragment and cut the path short - new panes/tabs then failed to
         # inherit the cwd. Percent-encode all but unreserved chars, '/' and ':'
         $provider_path = [regex]::Replace($provider_path, '[^A-Za-z0-9\-._~/:]', {

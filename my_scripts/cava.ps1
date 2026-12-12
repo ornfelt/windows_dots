@@ -6,7 +6,7 @@ if (-not $codeRootDir) {
     exit 1
 }
 
-$cavaDir = Join-Path -Path $codeRootDir -ChildPath "Code\c\cava\cava_win\x64\Release"
+$cavaDir = Join-Path -Path $codeRootDir -ChildPath "code\c\cava\cava_win\x64\Release"
 
 $cavaExe = Join-Path -Path $cavaDir -ChildPath "cava.exe"
 if (Test-Path $cavaExe) {

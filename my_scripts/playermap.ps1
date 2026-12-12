@@ -147,10 +147,10 @@ if (-not $env:CODE_ROOT_DIR) {
     exit 1
 }
 
-# Helper to build the path under Code2\Python\wander_nodes_util
+# Helper to build the path under dev\py\wander_nodes_util
 function Get-MapPath {
     param($subdir)
-    return Join-Path -Path $env:CODE_ROOT_DIR -ChildPath ("Code2\Python\wander_nodes_util\$subdir")
+    return Join-Path -Path $env:CODE_ROOT_DIR -ChildPath ("dev\py\wander_nodes_util\$subdir")
 }
 
 $jsTsPyDirs = @{

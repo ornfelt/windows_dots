@@ -7,7 +7,7 @@ param(
     [string]$mode = "server" # Default to "server" if no argument is provided
 )
 
-$basePath = Join-Path -Path $env:code_root_dir -ChildPath "Code\ml\llama.cpp\build\bin\Release"
+$basePath = Join-Path -Path $env:code_root_dir -ChildPath "code\ml\llama.cpp\build\bin\Release"
 
 # Define potential model paths
 $modelPaths = @(

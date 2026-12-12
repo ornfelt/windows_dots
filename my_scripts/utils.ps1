@@ -1,6 +1,6 @@
 # cd into utils dir
-cd "$env:code_root_dir\Code2\General\utils"
+cd "$env:code_root_dir\dev\x\utils"
 # or:
-#cd (Join-Path $env:code_root_dir "Code2\General\utils")
+#cd (Join-Path $env:code_root_dir "dev\x\utils")
 # or:
-#Set-Location (Join-Path $env:code_root_dir "Code2\General\utils")
+#Set-Location (Join-Path $env:code_root_dir "dev\x\utils")

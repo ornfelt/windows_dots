@@ -59,7 +59,7 @@ function Write-Err  ($text) { Write-Host "$text" -ForegroundColor Red      }
 # GFX_CRATE_DIR without one is trimmed-bevy (gfx always). The checkout of a run is dir= (or a
 # checkout as the first arg), else $env:BENILLA_DIR, else the only one, else picked from a menu
 # (Enter = the last one used, kept in LAST_DIR_FILE).
-$TOOLS_ROOT = Join-Path -Path $env:code_root_dir -ChildPath "Code2/Wow/tools"
+$TOOLS_ROOT = Join-Path -Path $env:code_root_dir -ChildPath "dev/wow"
 $CHECKOUT_PATTERN = "benilla*"
 $CHECKOUT_PREFIX = "benilla-"
 $CLIENT_MANIFEST = "crates/benilla/Cargo.toml"
@@ -116,7 +116,7 @@ $WORLDVIEW_EXE_NAME = "benilla-worldview.exe"
 # The gfx library (crates/benilla-gfx/build.rs): $env:GFX_DIR, else gfx_benilla when it exists,
 # else gfx; GFX_CONFIGURATION, else Release when built, else Debug. The build copies it (and
 # SDL2.dll) beside the client (a cargo build after the library changed copies it again).
-$GFX_DLL_ROOT = Join-Path -Path $env:code_root_dir -ChildPath "Code2/General/gfx/gfx_dll"
+$GFX_DLL_ROOT = Join-Path -Path $env:code_root_dir -ChildPath "dev/x/gfx/gfx_dll"
 $GFX_DIR_NAMES = @("gfx_benilla", "gfx")
 $GFX_CONFIGURATIONS = @("Release", "Debug")
 $GFX_LIB_NAME = "gfx.dll"

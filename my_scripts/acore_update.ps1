@@ -1,7 +1,7 @@
 #
 # Update AzerothCore and mod-eluna
 #
-$basePath = Join-Path -Path $env:code_root_dir -ChildPath "Code2\C++\AzerothCore-wotlk-with-NPCBots"
+$basePath = Join-Path -Path $env:code_root_dir -ChildPath "dev\cpp\AzerothCore-wotlk-with-NPCBots"
 $modulesPath = Join-Path -Path $basePath -ChildPath "modules"
 $elunaPath = Join-Path -Path $modulesPath -ChildPath "mod-eluna"
 

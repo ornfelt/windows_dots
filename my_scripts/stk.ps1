@@ -31,8 +31,8 @@ function Write-Err  ($text) { Write-Host "$text" -ForegroundColor Red      }
 # The checkout: the first of these that exists (stk-code is the Linux layout; the last two are
 # older checkouts)
 $REPO_ROOT_CANDIDATES = @(
-	(Join-Path -Path $env:code_root_dir -ChildPath "Code2/C++/stk/stk-code"),
-	(Join-Path -Path $env:code_root_dir -ChildPath "Code2/C++/stk-code"),
+	(Join-Path -Path $env:code_root_dir -ChildPath "dev/cpp/stk/stk-code"),
+	(Join-Path -Path $env:code_root_dir -ChildPath "dev/cpp/stk-code"),
 	"D:\My files\svea_laptop\Downloads\SuperTuxKart-dev\stk-code",
 	"C:\Users\jonas\OneDrive\Documents\Code\stk\stk-code"
 )

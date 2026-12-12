@@ -1,4 +1,4 @@
-$path = Join-Path -Path $env:code_root_dir -ChildPath "Code2\Javascript\my_js\geo-quiz"
+$path = Join-Path -Path $env:code_root_dir -ChildPath "dev\js\my_js\geo-quiz"
 
 if (Test-Path $path) {
     cd $path

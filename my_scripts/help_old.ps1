@@ -184,7 +184,7 @@ function Show-Git-Help {
 
     if (Test-SectionMatch "apply patch" $Keyword) {
         Write-Host "# Apply patch:" -ForegroundColor DarkGray
-        Write-Host 'cd $env:code_root_dir/Code2/C#/dotnet-integration; git apply $env:my_notes_path/notes/svea/diffs/testshop_dev.diff --verbose' -ForegroundColor Blue
+        Write-Host 'cd $env:code_root_dir/dev/cs/dotnet-integration; git apply $env:my_notes_path/notes/svea/diffs/testshop_dev.diff --verbose' -ForegroundColor Blue
     }
 }
 
@@ -765,7 +765,7 @@ function Show-Other-Help {
     if (Test-SectionMatch "profile keepawake vim clipboard Get-Command" $Keyword) {
         Write-Host "  . `$PROFILE" -ForegroundColor Green
         Write-Host "  keepawake" -ForegroundColor Green
-        Write-Host "  vim `$env:code_root_dir/Code2/Wow/tools/my_wow/wow.conf" -ForegroundColor Green
+        Write-Host "  vim `$env:code_root_dir/dev/wow/my_wow/wow.conf" -ForegroundColor Green
         Write-Host "  cd `$env:my_notes_path; .\check_dirs.ps1" -ForegroundColor Green
         Write-Host "  (Get-Location).Path | Set-Clipboard" -ForegroundColor Green
         Write-Host "  (Get-Command go).Source" -ForegroundColor Green
@@ -911,7 +911,7 @@ function Show-Paths-Help {
         $Keyword
 
     Show-PathEntry "nvim py_exec scripts dir" `
-        '$Env:code_root_dir/Code2/Python/my_py/scripts/' `
+        '$Env:code_root_dir/dev/py/my_py/scripts/' `
         $Keyword
 
     Show-PathEntry "nvim sessions dir" `

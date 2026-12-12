@@ -1,4 +1,4 @@
-$path = Join-Path -Path $env:code_root_dir -ChildPath "Code2\Python\my_py\bookshelf"
+$path = Join-Path -Path $env:code_root_dir -ChildPath "dev\py\my_py\bookshelf"
 
 if (Test-Path $path) {
     cd $path

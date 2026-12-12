@@ -12,9 +12,9 @@
 - PSModulePath: C:\Users\Svea User\AppData\Local\Programs\oh-my-posh\themes;C:\Users\Svea User\AppData\Local\Google\Cloud SDK\google-cloud-sdk\platform\PowerShell
 - TBB_ROOT: C:\Program Files\tbb
 - JAVA_HOME: C:\Program Files\OpenJDK\jdk-18.0.1.1
-- VCPKG_ROOT: C:/Users/jonas/Code2/C++/Diablo/vcpkg
-- ZeroMQ_INCLUDE_DIR: C:\Users\jonas\Code\c++\libzmq\include
-- ZeroMQ_LIBRARY: C:\Users\jonas\Code\c++\libzmq\build\lib\Release\libzmq-v143-mt-s-4_3_6.lib
+- VCPKG_ROOT: C:/Users/jonas/dev/cpp/Diablo/vcpkg
+- ZeroMQ_INCLUDE_DIR: C:\Users\jonas\code\cpp\libzmq\include
+- ZeroMQ_LIBRARY: C:\Users\jonas\code\cpp\libzmq\build\lib\Release\libzmq-v143-mt-s-4_3_6.lib
 - Path:
 - C:\Users\jonas\scoop\apps\nodejs\current\bin
 - C:\Users\jonas\scoop\apps\nodejs\current
@@ -33,7 +33,7 @@
 - C:\Users\Svea User\scoop\shims
 - C:\Program Files\R\R-4.1.1\bin
 - C:\MinGW\bin
-- C:\Users\jonas\Code2\C++\Diablo\vcpkg
+- C:\Users\jonas\dev\cpp\Diablo\vcpkg
 - C:\xampp\php
 - C:\Program Files\7-Zip
 - %USERPROFILE%\go\bin
@@ -113,15 +113,15 @@
 - C:\Users\jonas\AppData\Local\Programs\oh-my-posh\bin;
 - C:\Users\jonas\AppData\Local\SumatraPDF;
 - C:\Users\jonas\AppData\Roaming\npm;
-- C:\Users\jonas\Code2\C++\Diablo\vcpkg;
-- C:\Users\jonas\Code2\C++\diablo_devilutionX\vcpkg;
-- C:\Users\jonas\Code2\Wow\tools\BLPConverter\build\bin\Release;
-- C:\Users\jonas\Code2\Wow\tools\StormLib\bin\StormLib_dll\x64\Release;
-- C:\Users\jonas\Code2\Wow\tools\wmv_sdk\Qt\bin;
-- C:\Users\jonas\Code2\Wow\tools\wmv_sdk\wxWidgets\lib\vc_lib;
+- C:\Users\jonas\dev\cpp\Diablo\vcpkg;
+- C:\Users\jonas\dev\cpp\diablo_devilutionX\vcpkg;
+- C:\Users\jonas\dev\wow\BLPConverter\build\bin\Release;
+- C:\Users\jonas\dev\wow\StormLib\bin\StormLib_dll\x64\Release;
+- C:\Users\jonas\dev\wow\wmv_sdk\Qt\bin;
+- C:\Users\jonas\dev\wow\wmv_sdk\wxWidgets\lib\vc_lib;
 - C:\Users\jonas\Downloads\Installed\sqlite-tools;
 - C:\Users\jonas\Downloads\sqlite-tools;
-- C:\Users\jonas\OneDrive\Documents\Code2\Wow\tools\blpconverter\build\bin\Release;
+- C:\Users\jonas\OneDrive\Documents\dev\wow\blpconverter\build\bin\Release;
 - C:\Users\jonas\anaconda3\Library\bin;
 - C:\Users\jonas\scoop\apps\neovim-nightly\current\bin;
 - C:\Users\jonas\scoop\apps\nodejs\current;
@@ -141,8 +141,8 @@
 - C:\local\doxy_stuff\Graphviz\bin;
 - C:\vcpkg;
 - C:\xampp\php;
-- D:\My files\svea_laptop\code_hdd\repos\Code2\Wow\tools\BLPConverter\build\bin\Release;
-- D:\My files\svea_laptop\code_hdd\repos\Code2\Wow\tools\StormLib\build\Release;
+- D:\My files\svea_laptop\code_hdd\repos\dev\wow\BLPConverter\build\bin\Release;
+- D:\My files\svea_laptop\code_hdd\repos\dev\wow\StormLib\build\Release;
 
 ## Vars
 
@@ -160,9 +160,9 @@
 - OPENSSL_MODULES: C:\Program Files\OpenSSL-Win64\bin
 - OPENSSL_ROOT_DIR: C:\Program Files\OpenSSL-Win64
 - TBB_ROOT: C:\Program Files\tbb
-- VCPKG_ROOT: C:/Users/jonas/Code2/C++/Diablo/vcpkg
-- ZeroMQ_INCLUDE_DIR: C:\Users\jonas\Code\c++\libzmq\include
-- ZeroMQ_LIBRARY: C:\Users\jonas\Code\c++\libzmq\build\lib\Release\libzmq-v143-mt-s-4_3_6.lib
+- VCPKG_ROOT: C:/Users/jonas/dev/cpp/Diablo/vcpkg
+- ZeroMQ_INCLUDE_DIR: C:\Users\jonas\code\cpp\libzmq\include
+- ZeroMQ_LIBRARY: C:\Users\jonas\code\cpp\libzmq\build\lib\Release\libzmq-v143-mt-s-4_3_6.lib
 - code_root_dir: C:\Users\jonas\
 - dotnet: C:\Program Files\dotnet
 - other_code_root_dir: C:\Users\jonas\other\
@@ -238,8 +238,8 @@ Path:
 - C:\local\doxy_stuff\Graphviz\bin;
 - C:\vcpkg;
 - C:\xampp2\php;
-- D:\My files\svea_laptop\code_hdd\repos\Code2\Wow\tools\BLPConverter\build\bin\Release;
-- D:\My files\svea_laptop\code_hdd\repos\Code2\Wow\tools\StormLib\build\Release;
+- D:\My files\svea_laptop\code_hdd\repos\dev\wow\BLPConverter\build\bin\Release;
+- D:\My files\svea_laptop\code_hdd\repos\dev\wow\StormLib\build\Release;
 
 System vars:
 - ChocolateyInstall: C:\ProgramData\chocolatey
@@ -334,7 +334,7 @@ Path
 - C:\Users\jonas\AppData\Local\SumatraPDF;
 - C:\Users\jonas\AppData\Roaming\npm;
 - C:\Users\jonas\Downloads\sqlite-tools;
-- C:\Users\jonas\OneDrive\Documents\Code2\Wow\tools\blpconverter\build\bin\Release;
+- C:\Users\jonas\OneDrive\Documents\dev\wow\blpconverter\build\bin\Release;
 - C:\Users\jonas\anaconda3\Library\bin;
 - C:\Users\jonas\scoop\apps\neovim-nightly\current\bin;
 - C:\Users\jonas\scoop\shims;
@@ -390,12 +390,12 @@ Path:
 - C:\Users\jonas\AppData\Local\Microsoft\WindowsApps;
 - C:\Users\jonas\AppData\Local\Programs\Python\Python311\Scripts;
 - C:\Users\jonas\AppData\Local\Programs\oh-my-posh\bin;
-- C:\Users\jonas\Code2\C++\Diablo\vcpkg;
-- C:\Users\jonas\Code2\C++\diablo_devilutionX\vcpkg;
-- C:\Users\jonas\Code2\Wow\tools\BLPConverter\build\bin\Release;
-- C:\Users\jonas\Code2\Wow\tools\StormLib\bin\StormLib_dll\x64\Release;
-- C:\Users\jonas\Code2\Wow\tools\wmv_sdk\Qt\bin;
-- C:\Users\jonas\Code2\Wow\tools\wmv_sdk\wxWidgets\lib\vc_lib;
+- C:\Users\jonas\dev\cpp\Diablo\vcpkg;
+- C:\Users\jonas\dev\cpp\diablo_devilutionX\vcpkg;
+- C:\Users\jonas\dev\wow\BLPConverter\build\bin\Release;
+- C:\Users\jonas\dev\wow\StormLib\bin\StormLib_dll\x64\Release;
+- C:\Users\jonas\dev\wow\wmv_sdk\Qt\bin;
+- C:\Users\jonas\dev\wow\wmv_sdk\wxWidgets\lib\vc_lib;
 - C:\Users\jonas\Downloads\Installed\sqlite-tools;
 - C:\Users\jonas\scoop\apps\nodejs\current;
 - C:\Users\jonas\scoop\apps\nodejs\current\bin;
@@ -403,13 +403,13 @@ Path:
 - C:\xampp\php;
 
 VCPKG_ROOT
-C:/Users/jonas/Code2/C++/Diablo/vcpkg
+C:/Users/jonas/dev/cpp/Diablo/vcpkg
 
 ZeroMQ_INCLUDE_DIR
-C:\Users\jonas\Code\c++\libzmq\include
+C:\Users\jonas\code\cpp\libzmq\include
 
 ZeroMQ_LIBRARY
-C:\Users\jonas\Code\c++\libzmq\build\lib\Release\libzmq-v143-mt-s-4_3_6.lib
+C:\Users\jonas\code\cpp\libzmq\build\lib\Release\libzmq-v143-mt-s-4_3_6.lib
 
 System vars:
 - windir: %SystemRoot%

@@ -1,4 +1,4 @@
-# d2x.ps1 - runs d2x ($env:code_root_dir\Code2\C\d2x: OpenDiablo2 ported to C) with the game's MPQs,
+# d2x.ps1 - runs d2x ($env:code_root_dir\dev\c\d2x: OpenDiablo2 ported to C) with the game's MPQs,
 # as opend2.ps1 does for OpenDiablo2, and runs d2x's tools (tools\*.ps1 - gameplay, showcase,
 # playthrough, netplay, smoke, ... - and extract_mpq), by name or from a menu. The PowerShell twin
 # of the dotfiles' bin/my_scripts/2025/d2x.sh.
@@ -54,7 +54,7 @@ if (-not $codeRootDir) {
     $codeRootDir = $env:USERPROFILE
 }
 
-$REPO_ROOT = Join-Path -Path $codeRootDir -ChildPath "Code2\C\d2x"
+$REPO_ROOT = Join-Path -Path $codeRootDir -ChildPath "dev\c\d2x"
 $D2X_EXE = "d2x"
 $TOOLS_DIR = "tools"
 # Build dirs holding d2x; the newest d2x of the kind asked for is run. Multi-config builds (the

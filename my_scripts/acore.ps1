@@ -53,7 +53,7 @@ function Enter-CsRepo ([string]$csVariant) {
         return
     }
 
-    $csPath = Join-Path -Path $env:code_root_dir -ChildPath "Code2\C#\azerothcore-wotlk-cs"
+    $csPath = Join-Path -Path $env:code_root_dir -ChildPath "dev\cs\azerothcore-wotlk-cs"
     if (-not (Test-Path $csPath)) {
         Write-Warn "C# repo not found: $csPath"
         return
@@ -107,7 +107,7 @@ if ($Variant -match '^(help|--help|-h)$') {
     return
 }
 
-$repoPath = Join-Path -Path $env:code_root_dir -ChildPath "Code2\C++\$repo"
+$repoPath = Join-Path -Path $env:code_root_dir -ChildPath "dev\cpp\$repo"
 
 # The newest worldserver.exe under <repo>/build*, the same one update_conf.py picks.
 $basePath = $null

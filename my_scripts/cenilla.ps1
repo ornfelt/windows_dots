@@ -46,7 +46,7 @@ function Write-Warn ($text) { Write-Host "$text" -ForegroundColor DarkYellow }
 function Write-Ok   ($text) { Write-Host "$text" -ForegroundColor Green    }
 function Write-Err  ($text) { Write-Host "$text" -ForegroundColor Red      }
 
-$REPO_ROOT = Join-Path -Path $env:code_root_dir -ChildPath "Code2/Wow/tools/cenilla"
+$REPO_ROOT = Join-Path -Path $env:code_root_dir -ChildPath "dev/wow/cenilla"
 $BUILD_TIME_FORMAT = "yyyy-MM-dd HH:mm:ss"
 
 # The build trees (docs/RUNNING.md), picked by name; `tree=<dir>` takes any other build dir as it
@@ -96,7 +96,7 @@ $WORLDVIEW_EXE_NAME = "cenilla-worldview.exe"
 # The gfx library (cmake/gfx.cmake): the tree's cached GFX_DIR, else $env:GFX_DIR, else
 # gfx_benilla when it exists, else gfx; GFX_CONFIGURATION, else Release when built, else Debug.
 # The build copies it (and SDL2.dll) beside the client (a relink copies it again).
-$GFX_DLL_ROOT = Join-Path -Path $env:code_root_dir -ChildPath "Code2/General/gfx/gfx_dll"
+$GFX_DLL_ROOT = Join-Path -Path $env:code_root_dir -ChildPath "dev/x/gfx/gfx_dll"
 $GFX_DIR_NAMES = @("gfx_benilla", "gfx")
 $GFX_CONFIGURATIONS = @("Release", "Debug")
 $GFX_LIB_NAME = "gfx.dll"

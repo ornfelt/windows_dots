@@ -2,9 +2,9 @@
 # Windows side of dotfiles/bin/wezswitch on Linux.
 #
 #   system   C:\Program Files\WezTerm\wezterm-gui.exe (the installed wezterm)
-#   fork     the wezterm fork, $env:code_root_dir\Code2\Rust\wezterm\target\release
+#   fork     the wezterm fork, $env:code_root_dir\dev\rs\wezterm\target\release
 #            (build it with: wez --build --no-run)
-#   wecterm  the C port, $env:code_root_dir\Code2\C\WecTerm\build-rel\bin\Release
+#   wecterm  the C port, $env:code_root_dir\dev\c\WecTerm\build-rel\bin\Release
 #            (build it with: wec --build --no-run)
 #
 # The taskbar pin is a shortcut (WezTerm.lnk under
@@ -68,15 +68,15 @@ $Variants = @('system', 'fork', 'wecterm')
 function Get-ExeFor([string]$Variant) {
     switch ($Variant) {
         'system' { return $SystemExe }
-        'fork' { return (Join-Path $Root 'Code2\Rust\wezterm\target\release\wezterm-gui.exe') }
+        'fork' { return (Join-Path $Root 'dev\rs\wezterm\target\release\wezterm-gui.exe') }
         'wecterm' {
             # run-custom-wecterm.ps1 builds build-rel (bin\Release with Visual
             # Studio generators, bin with Ninja/NMake); a plain
             # `cmake --build build --config Release` lands in build\bin\Release
             $candidates = @(
-                (Join-Path $Root 'Code2\C\WecTerm\build-rel\bin\Release\wecterm-gui.exe'),
-                (Join-Path $Root 'Code2\C\WecTerm\build-rel\bin\wecterm-gui.exe'),
-                (Join-Path $Root 'Code2\C\WecTerm\build\bin\Release\wecterm-gui.exe')
+                (Join-Path $Root 'dev\c\WecTerm\build-rel\bin\Release\wecterm-gui.exe'),
+                (Join-Path $Root 'dev\c\WecTerm\build-rel\bin\wecterm-gui.exe'),
+                (Join-Path $Root 'dev\c\WecTerm\build\bin\Release\wecterm-gui.exe')
             )
             foreach ($candidate in $candidates) {
                 if (Test-Path $candidate) { return $candidate }
@@ -123,8 +123,8 @@ function Show-Usage {
     Write-Host ""
     Write-Info "Variants:"
     Write-Host "  system    $SystemExe"
-    Write-Host "  fork      `$env:code_root_dir\Code2\Rust\wezterm\target\release\wezterm-gui.exe"
-    Write-Host "  wecterm   `$env:code_root_dir\Code2\C\WecTerm\build-rel\bin\Release\wecterm-gui.exe"
+    Write-Host "  fork      `$env:code_root_dir\dev\rs\wezterm\target\release\wezterm-gui.exe"
+    Write-Host "  wecterm   `$env:code_root_dir\dev\c\WecTerm\build-rel\bin\Release\wecterm-gui.exe"
     Write-Host "            (or build-rel\bin, or build\bin\Release, whichever exists)"
     Write-Host ""
     Write-Info "Options:"

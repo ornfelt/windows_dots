@@ -3,7 +3,7 @@
     Locate (or build) nvcs.exe and run it, forwarding all arguments.
 
 .DESCRIPTION
-    Scans {code_root_dir}/Code2/C#/my_cs/nvcs/src/nvcs/bin/<Config>/<Tfm>/ for nvcs.exe
+    Scans {code_root_dir}/dev/cs/my_cs/nvcs/src/nvcs/bin/<Config>/<Tfm>/ for nvcs.exe
     across every configuration (Debug/Release) and every target framework.
 
     Selection order:
@@ -15,7 +15,7 @@
     TargetFramework from the csproj that is actually installed on this machine.
 
     After a build is chosen, git is asked (cheaply) whether anything under
-    {code_root_dir}/Code2/C#/my_cs/nvcs/src/nvcs changed after the exe was built -
+    {code_root_dir}/dev/cs/my_cs/nvcs/src/nvcs changed after the exe was built -
     both the last commit touching it and any uncommitted/untracked file there. If so,
     the exe is rebuilt with the SAME config/framework it already had, then run.
 
@@ -117,8 +117,8 @@ if ([string]::IsNullOrWhiteSpace($CodeRoot)) {
     Fail "environment variable 'code_root_dir' is not set."
 }
 
-$RepoDir    = Join-Path $CodeRoot 'Code2/C#/my_cs/nvcs'
-$ProjectDir = Join-Path $CodeRoot 'Code2/C#/my_cs/nvcs/src/nvcs'
+$RepoDir    = Join-Path $CodeRoot 'dev/cs/my_cs/nvcs'
+$ProjectDir = Join-Path $CodeRoot 'dev/cs/my_cs/nvcs/src/nvcs'
 $CsprojPath = Join-Path $ProjectDir 'nvcs.csproj'
 $BinDir     = Join-Path $ProjectDir 'bin'
 $ExeName    = if ($IsLinux -or $IsMacOS) { 'nvcs' } else { 'nvcs.exe' }

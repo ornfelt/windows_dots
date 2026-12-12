@@ -44,7 +44,7 @@ $AUTO_COPY_DATA = $false
 
 $CODE_ROOT = $(if ($env:code_root_dir) { $env:code_root_dir } else { $HOME })
 # The checkout: the first of these that exists
-$REPO_ROOT_CANDIDATES = @((Join-Path -Path $CODE_ROOT -ChildPath "Code/c++/OpenJK"), (Join-Path -Path $CODE_ROOT -ChildPath "Code2/C++/OpenJK"))
+$REPO_ROOT_CANDIDATES = @((Join-Path -Path $CODE_ROOT -ChildPath "code/cpp/OpenJK"), (Join-Path -Path $CODE_ROOT -ChildPath "dev/cpp/OpenJK"))
 $REPO_ROOT = $REPO_ROOT_CANDIDATES[0]
 foreach ($repoCandidate in $REPO_ROOT_CANDIDATES) {
 	if (Test-Path -Path $repoCandidate -PathType Container) { $REPO_ROOT = $repoCandidate; break }

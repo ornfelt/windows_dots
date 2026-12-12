@@ -1,4 +1,4 @@
-# opend2.ps1 - runs OpenDiablo2 ($env:code_root_dir/Code2/Go/OpenDiablo2) with config.json's MpqPath
+# opend2.ps1 - runs OpenDiablo2 ($env:code_root_dir/dev/go/OpenDiablo2) with config.json's MpqPath
 # pointing at a local d2 dir (<d2 dir>/d2video holds the MPQs).
 #
 # Usage example (no args):
@@ -18,7 +18,7 @@ if (-not $codeRootDir) {
     $codeRootDir = $env:USERPROFILE
 }
 
-$OPEND2_DIR = Join-Path -Path $codeRootDir -ChildPath "Code2\Go\OpenDiablo2"
+$OPEND2_DIR = Join-Path -Path $codeRootDir -ChildPath "dev\go\OpenDiablo2"
 $OPEND2_EXE = "OpenDiablo2.exe"
 $CONFIG_FILE = Join-Path -Path $env:APPDATA -ChildPath "OpenDiablo2\config.json"
 $D2_DIR_NAME = "d2"

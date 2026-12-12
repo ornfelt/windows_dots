@@ -584,8 +584,8 @@ if ($args.Count -eq 0 -or "$($args[0])" -eq "") {
 if ($server -eq "mangoszero") {
 	Write-Alt "MangosZero chosen..."
 	$repoRoots = @(
-		(Join-Path -Path $env:code_root_dir -ChildPath "Code2/C++/server"),
-		(Join-Path -Path $env:code_root_dir -ChildPath "Code2/C++/mangoszero/server")
+		(Join-Path -Path $env:code_root_dir -ChildPath "dev/cpp/server"),
+		(Join-Path -Path $env:code_root_dir -ChildPath "dev/cpp/mangoszero/server")
 	)
 	$fallbackPath = $null
 	$requiredDirs = $MANGOSZERO_REQUIRED_DIRS
@@ -596,8 +596,8 @@ if ($server -eq "mangoszero") {
 } elseif ($server -eq "cmangos") {
 	Write-Alt "Cmangos chosen..."
 	$repoRoots = @(
-		(Join-Path -Path $env:code_root_dir -ChildPath "Code2/C++/mangos-classic"),
-		(Join-Path -Path $env:code_root_dir -ChildPath "Code2/C++/cmangos/mangos-classic")
+		(Join-Path -Path $env:code_root_dir -ChildPath "dev/cpp/mangos-classic"),
+		(Join-Path -Path $env:code_root_dir -ChildPath "dev/cpp/cmangos/mangos-classic")
 	)
 	$fallbackPath = "~/cmangos/run/bin"
 	$requiredDirs = $MANGOS_CLASSIC_REQUIRED_DIRS
@@ -607,8 +607,8 @@ if ($server -eq "mangoszero") {
 } elseif ($server -eq "cmangos-tbc") {
 	Write-Alt "Cmangos tbc chosen..."
 	$repoRoots = @(
-		(Join-Path -Path $env:code_root_dir -ChildPath "Code2/C++/mangos-tbc"),
-		(Join-Path -Path $env:code_root_dir -ChildPath "Code2/C++/cmangos/mangos-tbc")
+		(Join-Path -Path $env:code_root_dir -ChildPath "dev/cpp/mangos-tbc"),
+		(Join-Path -Path $env:code_root_dir -ChildPath "dev/cpp/cmangos/mangos-tbc")
 	)
 	$fallbackPath = $null
 	$requiredDirs = $MANGOS_TBC_REQUIRED_DIRS
@@ -619,8 +619,8 @@ if ($server -eq "mangoszero") {
 } else {
 	Write-Alt "Vmangos chosen..."
 	$repoRoots = @(
-		(Join-Path -Path $env:code_root_dir -ChildPath "Code2/C++/core"),
-		(Join-Path -Path $env:code_root_dir -ChildPath "Code2/C++/vmangos/core")
+		(Join-Path -Path $env:code_root_dir -ChildPath "dev/cpp/core"),
+		(Join-Path -Path $env:code_root_dir -ChildPath "dev/cpp/vmangos/core")
 	)
 	$fallbackPath = "~/vmangos/bin"
 	$requiredDirs = $VMANGOS_REQUIRED_DIRS

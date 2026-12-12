@@ -567,15 +567,15 @@ if (-not $matched) {
         $matched = $true
     }
 
-    # code2 -> webwowviewer   (prefer .ts, fall back to .js)
-    elseif (Test-PathContainsInOrder @("code2", "webwowviewer")) {
+    # dev -> webwowviewer   (prefer .ts, fall back to .js)
+    elseif (Test-PathContainsInOrder @("dev", "webwowviewer")) {
         Write-Header 'Web WoW Viewer (npm)'
         $root = [Environment]::GetEnvironmentVariable('code_root_dir')
         if ([string]::IsNullOrWhiteSpace($root)) {
             Write-Warn "  [!] Environment variable '`$Env:code_root_dir' is not set."
         } else {
-            $tsPath = Join-Path $root 'Code2/Wow/tools/WebWowViewer/js/application/angular/app_wow.ts'
-            $jsPath = Join-Path $root 'Code2/Wow/tools/WebWowViewer/js/application/angular/app_wowjs.js'
+            $tsPath = Join-Path $root 'dev/wow/WebWowViewer/js/application/angular/app_wow.ts'
+            $jsPath = Join-Path $root 'dev/wow/WebWowViewer/js/application/angular/app_wowjs.js'
             if (Test-Path -LiteralPath $tsPath) {
                 Render-UsageFromFile -FilePath $tsPath
             } elseif (Test-Path -LiteralPath $jsPath) {
@@ -589,8 +589,8 @@ if (-not $matched) {
         $matched = $true
     }
 
-    # code2 -> spelunker
-    elseif (Test-PathContainsInOrder @("code2", "spelunker")) {
+    # dev -> spelunker
+    elseif (Test-PathContainsInOrder @("dev", "spelunker")) {
         Write-Header "Spelunker"
         Write-Label "setup:"
         if ($isLinux) {
@@ -613,8 +613,8 @@ if (-not $matched) {
         $matched = $true
     }
 
-    # code2 -> azeroth-web-proxy  (must come before azeroth-web)
-    elseif (Test-PathContainsInOrder @("code2", "azeroth-web-proxy")) {
+    # dev -> azeroth-web-proxy  (must come before azeroth-web)
+    elseif (Test-PathContainsInOrder @("dev", "azeroth-web-proxy")) {
         Write-Header "Azeroth Web Proxy"
         Write-Cmd   "npm start"
         Write-Host  ""
@@ -631,8 +631,8 @@ if (-not $matched) {
         $matched = $true
     }
 
-    # code2 -> azeroth-web
-    elseif (Test-PathContainsInOrder @("code2", "azeroth-web")) {
+    # dev -> azeroth-web
+    elseif (Test-PathContainsInOrder @("dev", "azeroth-web")) {
         Write-Header "Azeroth Web"
         Write-Cmd   "npm install -g typescript"
         Write-Cmd   "npm run dev"
@@ -650,8 +650,8 @@ if (-not $matched) {
         $matched = $true
     }
 
-    # code2 -> wowser
-    elseif (Test-PathContainsInOrder @("code2", "wowser")) {
+    # dev -> wowser
+    elseif (Test-PathContainsInOrder @("dev", "wowser")) {
         Write-Header "Wowser"
         Write-Label "Run script in my_notes via:"
         if ($isLinux) {
@@ -674,8 +674,8 @@ if (-not $matched) {
         $matched = $true
     }
 
-    # code2 -> my_js -> keybinds
-    elseif (Test-PathContainsInOrder @("code2", "my_js", "keybinds")) {
+    # dev -> my_js -> keybinds
+    elseif (Test-PathContainsInOrder @("dev", "my_js", "keybinds")) {
         Write-Header "my_js / Keybinds"
         Write-Label "do this:"
         Write-Cmd   "npm run dev"

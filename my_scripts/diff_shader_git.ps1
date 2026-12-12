@@ -2,7 +2,7 @@
 # Run diff_shader_git.py (diff_gfx.py) with all arguments forwarded.
 
 # see usage examples in py script:
-# {code_root_dir}/Code2/General/gfx/wc_compiler_test/diff_shader_git.py
+# {code_root_dir}/dev/x/gfx/wc_compiler_test/diff_shader_git.py
 
 $ErrorActionPreference = "Stop"
 
@@ -22,7 +22,7 @@ if (-not $python) {
 Write-Host "Using python: $($python.Source)" -ForegroundColor DarkGray
 
 # Check script
-$script = Join-Path $codeRoot "Code2/General/gfx/wc_compiler_test/diff_shader_git.py"
+$script = Join-Path $codeRoot "dev/x/gfx/wc_compiler_test/diff_shader_git.py"
 if (-not (Test-Path $script)) {
     Write-Host "ERROR: Script not found: $script" -ForegroundColor Red
     exit 1

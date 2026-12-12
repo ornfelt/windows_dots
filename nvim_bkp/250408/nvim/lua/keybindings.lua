@@ -325,10 +325,10 @@ function StartFinder(env_var, additional_path)
   end
 end
 
--- vim.api.nvim_create_user_command('RunFZFCodeRootDirWithCode', function() StartFinder("code_root_dir", "Code") end, {})
+-- vim.api.nvim_create_user_command('RunFZFCodeRootDirWithCode', function() StartFinder("code_root_dir", "code") end, {})
 -- vim.api.nvim_set_keymap('n', '<leader>a', '<cmd>RunFZFCodeRootDirWithCode<CR>', { noremap = true, silent = true })
-vim.api.nvim_set_keymap('n', '<leader>a', ':lua StartFinder("code_root_dir", "Code")<CR>', { noremap = true, silent = true })
-vim.api.nvim_set_keymap('n', '<leader>s', ':lua StartFinder("code_root_dir", "Code2")<CR>', { noremap = true, silent = true })
+vim.api.nvim_set_keymap('n', '<leader>a', ':lua StartFinder("code_root_dir", "code")<CR>', { noremap = true, silent = true })
+vim.api.nvim_set_keymap('n', '<leader>s', ':lua StartFinder("code_root_dir", "dev")<CR>', { noremap = true, silent = true })
 vim.api.nvim_set_keymap('n', '<leader>A', ':lua StartFinder("code_root_dir")<CR>', { noremap = true, silent = true })
 vim.api.nvim_set_keymap('n', '<leader>f', ':lua StartFinder("my_notes_path")<CR>', { noremap = true, silent = true })
 
@@ -846,8 +846,8 @@ function load_tabs_and_splits()
 end
 
 --local hardcoded_patterns = {
---  "Code/ml/llama2.c",
---  "Code/ml/llama.cpp",
+--  "code/ml/llama2.c",
+--  "code/ml/llama.cpp",
 --}
 local function read_patterns_from_file(filepath)
   local patterns = {}
@@ -869,7 +869,7 @@ local function read_patterns_from_file(filepath)
 end
 
 -- Return last n slash-delimited components joined with underscores
--- e.g.: path="Code/ml/llama.cpp", n=3 => "Code_ml_llama.cpp"
+-- e.g.: path="code/ml/llama.cpp", n=3 => "Code_ml_llama.cpp"
 local function last_n_dirs_underscored(path, n)
   local parts = {}
   for p in path:gmatch("[^/]+") do
@@ -1298,7 +1298,7 @@ local function PythonCommand()
   vim.cmd('w') -- Save the file first
   code_root_dir = code_root_dir:gsub(" ", '" "')
 
-  local command = "!python " .. code_root_dir .. "Code2/Python/my_py/scripts/"
+  local command = "!python " .. code_root_dir .. "dev/py/my_py/scripts/"
   local mode = vim.fn.mode()
 
   if mode == 'v' or mode == 'V' or mode == '^V' then
@@ -1491,9 +1491,9 @@ end
 -- Helper function for setting key mappings for filetypes
 local function create_hellow_mapping(ft, fe)
   code_root_dir = code_root_dir:gsub(" ", '" "')
-  local template_file = code_root_dir .. "Code2/General/utils/hellow/hellow." .. ft
+  local template_file = code_root_dir .. "dev/x/utils/hellow/hellow." .. ft
   if fe then
-    template_file = code_root_dir .. "Code2/General/utils/hellow/hellow." .. fe
+    template_file = code_root_dir .. "dev/x/utils/hellow/hellow." .. fe
   end
 
   vim.api.nvim_create_autocmd("FileType", {
@@ -1597,8 +1597,8 @@ local function SqlExecCommand()
   -- Remove '/' at the end if it exists (not necessary really)
   code_root_dir = code_root_dir:gsub("/$", "")
 
-  local executable_net8 = code_root_dir .. '/Code2/SQL/my_sql/SqlExec/SqlExec/bin/Debug/net8.0/SqlExec.exe'
-  local executable_net7 = code_root_dir .. '/Code2/SQL/my_sql/SqlExec/SqlExec/bin/Debug/net7.0/SqlExec.exe'
+  local executable_net8 = code_root_dir .. '/dev/sql/my_sql/SqlExec/SqlExec/bin/Debug/net8.0/SqlExec.exe'
+  local executable_net7 = code_root_dir .. '/dev/sql/my_sql/SqlExec/SqlExec/bin/Debug/net7.0/SqlExec.exe'
 
   if vim.fn.has('win32') == 0 then
     executable_net8 = executable_net8:gsub("%.exe$", "")
@@ -1909,7 +1909,7 @@ function copy_current_file_path_old(replace_env)
       --local pattern = "^" .. vim.pesc(code_root_dir)
       --path = path:gsub(pattern, "{code_root_dir}")
       local pattern = "^" .. vim.pesc(code_root_dir .. "/Code")
-      path = path:gsub(pattern, "{code_root_dir}/Code")
+      path = path:gsub(pattern, "{code_root_dir}/code")
     end
   else
     path = remove_file_name(path)
@@ -1962,7 +1962,7 @@ function copy_current_file_path(replace_env_vars)
         code_env = code_env:sub(1, -2)
       end
       local code_prefix = code_env .. "/Code"
-      path = replace_env(path, code_prefix, "{code_root_dir}/Code")
+      path = replace_env(path, code_prefix, "{code_root_dir}/code")
     end
   else
     path = remove_file_name(path)
@@ -1984,13 +1984,13 @@ function PythonExecCommand()
   vim.cmd('w') -- Save the file first
   code_root_dir = code_root_dir:gsub(" ", '" "')
 
-  --local script_path = code_root_dir .. "Code2/Python/my_py/scripts/read_file.py"
-  --local script_path = code_root_dir .. "Code2/Python/my_py/scripts/gpt.py"
-  --local script_path = code_root_dir .. "Code2/Python/my_py/scripts/claude/claude.py"
-  --local script_path = code_root_dir .. "Code2/Python/my_py/scripts/gemini/gemini.py"
-  --local script_path = code_root_dir .. "Code2/Python/my_py/scripts/mistral/mistral.py"
+  --local script_path = code_root_dir .. "dev/py/my_py/scripts/read_file.py"
+  --local script_path = code_root_dir .. "dev/py/my_py/scripts/gpt.py"
+  --local script_path = code_root_dir .. "dev/py/my_py/scripts/claude/claude.py"
+  --local script_path = code_root_dir .. "dev/py/my_py/scripts/gemini/gemini.py"
+  --local script_path = code_root_dir .. "dev/py/my_py/scripts/mistral/mistral.py"
   local command = read_config("PythonExecCommand", "gpt")
-  local script_path = code_root_dir .. "/Code2/Python/my_py/scripts/" .. command .. ".py"
+  local script_path = code_root_dir .. "/dev/py/my_py/scripts/" .. command .. ".py"
 
   local use_debug_print = should_debug_print()
 

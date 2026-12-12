@@ -22,7 +22,7 @@
 # top 25, only the wow repos:
 #   space_repos.ps1 -n 25 wow
 # repos under a dir, plain biggest first:
-#   space_repos.ps1 -a ~\Code2\Rust
+#   space_repos.ps1 -a ~\dev\rs
 # the commands this run boils down to:
 #   space_repos.ps1 -n 5 -c
 #

@@ -24,11 +24,11 @@ if ([string]::IsNullOrWhiteSpace($base_dir)) {
     exit
 }
 
-$exePath = Join-Path -Path $base_dir -ChildPath "Code2\C#\WowBot\WowBot\bin\Debug\WowBot.exe"
+$exePath = Join-Path -Path $base_dir -ChildPath "dev\cs\WowBot\WowBot\bin\Debug\WowBot.exe"
 
 if (-Not (Test-Path -Path $exePath -PathType Leaf)) {
     Write-Host "The executable file '$exePath' does not exist. Checking Release dir..."
-	$exePath = Join-Path -Path $base_dir -ChildPath "Code2\C#\WowBot\WowBot\bin\Release\WowBot.exe"
+	$exePath = Join-Path -Path $base_dir -ChildPath "dev\cs\WowBot\WowBot\bin\Release\WowBot.exe"
 }
 
 if (-Not (Test-Path -Path $exePath -PathType Leaf)) {
@@ -36,7 +36,7 @@ if (-Not (Test-Path -Path $exePath -PathType Leaf)) {
     exit
 }
 
-$settingsPath = Join-Path -Path $base_dir -ChildPath "Code2\C#\BloogBot\Bot\bootstrapperSettings.json"
+$settingsPath = Join-Path -Path $base_dir -ChildPath "dev\cs\BloogBot\Bot\bootstrapperSettings.json"
 
 if (-Not (Test-Path -Path $settingsPath -PathType Leaf)) {
     Write-Host "Bloogbot settings file '$settingsPath' does not exist. Have you compiled BloogBot?"

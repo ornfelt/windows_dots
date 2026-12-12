@@ -11,7 +11,7 @@ if ($args.Count -gt 0) {
     $mangosDir = "mangos-classic"
 }
 
-$basePath    = Join-Path -Path $codeRoot -ChildPath "Code2\C++\$mangosDir"
+$basePath    = Join-Path -Path $codeRoot -ChildPath "dev\cpp\$mangosDir"
 $modulesPath = Join-Path -Path $basePath -ChildPath "src\modules"
 $playerBotsPath = Join-Path -Path $modulesPath -ChildPath "PlayerBots"
 

@@ -128,7 +128,7 @@ map g. cd ~/.config
 # bind g?: cd ~/AppData/Local/lf
 map g? cd ~/AppData/Local/lf
 
-#powershell -Command 'lf -remote \"send cd $env:code_root_dir/Code2"'
+#powershell -Command 'lf -remote \"send cd $env:code_root_dir/dev"'
 cmd cd_code_root_dir ${{
     powershell -Command "& '$env:ps_profile_path/my_scripts/cd_code_root_dir.ps1' 1"
 }}

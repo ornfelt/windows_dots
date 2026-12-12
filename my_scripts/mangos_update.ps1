@@ -20,7 +20,7 @@ $codeRoot = $codeRoot -replace '\\', '/'
 switch -regex ($server) {
     '^(0|z)$' {
         Write-Host "Updating MangosZero..."
-        $repoPath = "$codeRoot/Code2/C++/server"
+        $repoPath = "$codeRoot/dev/cpp/server"
         if (Test-Path $repoPath) {
             Set-Location $repoPath
             git pull
@@ -32,7 +32,7 @@ switch -regex ($server) {
     }
     '^c$' {
         Write-Host "Updating Cmangos..."
-        $repoPath = "$codeRoot/Code2/C++/mangos-classic"
+        $repoPath = "$codeRoot/dev/cpp/mangos-classic"
         $botPath = "$repoPath/src/modules/PlayerBots"
         if (Test-Path $repoPath) {
             Set-Location $repoPath
@@ -50,7 +50,7 @@ switch -regex ($server) {
     }
     '^tbc$' {
         Write-Host "Updating Cmangos TBC..."
-        $repoPath = "$codeRoot/Code2/C++/mangos-tbc"
+        $repoPath = "$codeRoot/dev/cpp/mangos-tbc"
         $botPath = "$repoPath/src/modules/PlayerBots"
         if (Test-Path $repoPath) {
             Set-Location $repoPath
@@ -68,7 +68,7 @@ switch -regex ($server) {
     }
     default {
         Write-Host "Updating Vmangos..."
-        $repoPath = "$codeRoot/Code2/C++/core"
+        $repoPath = "$codeRoot/dev/cpp/core"
         if (Test-Path $repoPath) {
             Set-Location $repoPath
             git pull

@@ -16,7 +16,7 @@ if ($confirmation -notmatch "^(?i)y(?:es)?$") {
 }
 
 # Define source and target dirs
-$dotfilesDir = Join-Path -Path $codeRootDir -ChildPath "Code2/General/dotfiles/.config"
+$dotfilesDir = Join-Path -Path $codeRootDir -ChildPath "dev/x/dotfiles/.config"
 $nvimSourceDir = Join-Path -Path $dotfilesDir -ChildPath "nvim"
 $localAppDataDir = [System.Environment]::GetFolderPath('LocalApplicationData')
 $nvimTargetDir = Join-Path -Path $localAppDataDir -ChildPath "nvim"
@@ -31,7 +31,7 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
 if (-Not (Test-Path -Path $dotfilesDir)) {
     Write-Info "dotfiles directory does not exist. Cloning repository..."
     $repoUrl = "https://github.com/archornf/dotfiles"
-    $cloneTargetDir = Join-Path -Path $codeRootDir -ChildPath "Code2/General/dotfiles"
+    $cloneTargetDir = Join-Path -Path $codeRootDir -ChildPath "dev/x/dotfiles"
     git clone $repoUrl $cloneTargetDir
 }
 

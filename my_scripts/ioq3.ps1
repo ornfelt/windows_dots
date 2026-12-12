@@ -41,7 +41,7 @@ $LINK_SAME_VOLUME = $true
 
 # Build dirs are searched for these config folders; the newest ioquake3 exe wins
 # (old builds: ioquake3.x86_64.exe / ioquake3.x86.exe, CMake builds: ioquake3.exe)
-$REPO_ROOT = Join-Path -Path $env:code_root_dir -ChildPath "Code2/C/ioq3"
+$REPO_ROOT = Join-Path -Path $env:code_root_dir -ChildPath "dev/c/ioq3"
 $BUILD_DIR_PATTERN = "build*"
 $CONFIG_DIR_PATTERNS = @("*release*", "*relwithdebinfo*", "*debug*")
 $CONFIG_SEARCH_DEPTH = 3
@@ -52,7 +52,7 @@ $CLIENT_ARGS = @("+set", "sv_pure", "0", "+set", "vm_game", "0", "+set", "vm_cga
 # Game data: <exe dir>/baseq3 needs these. When missing they are reused from another build's
 # baseq3 first (a C build here or an ioq3-rs dist dir), then from <any drive>/2024/baseq3
 $BASEQ3_DIR_NAME = "baseq3"
-$RS_DIST_ROOT = Join-Path -Path $env:code_root_dir -ChildPath "Code2/Rust/ioq3-rs/target/dist"
+$RS_DIST_ROOT = Join-Path -Path $env:code_root_dir -ChildPath "dev/rs/ioq3-rs/target/dist"
 $BUILD_BASEQ3_SEARCH_DEPTH = 3
 $HDD_BASEQ3_SUBPATH = "2024/$BASEQ3_DIR_NAME"
 $PK3_PATTERN = "*.pk3"

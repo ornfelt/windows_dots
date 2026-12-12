@@ -1,5 +1,5 @@
 # Dirs to add to the safe directory list
-$directories = @(".\Code", ".\Code2")
+$directories = @(".\code", ".\dev")
 
 function Contains-GitRepo {
     param (

@@ -41,7 +41,7 @@ $LINK_SAME_VOLUME = $true
 
 # The Rust port; `cargo xtask dist --release` puts ioquake3.exe, the renderer dlls, SDL2.dll and
 # the Rust modules (baseq3/, missionpack/) in target/dist/release - built when the exe is missing
-$REPO_ROOT = Join-Path -Path $env:code_root_dir -ChildPath "Code2/Rust/ioq3-rs"
+$REPO_ROOT = Join-Path -Path $env:code_root_dir -ChildPath "dev/rs/ioq3-rs"
 $DIST_SUBPATH = "target/dist/release"
 $CLIENT_EXE_NAME = "ioquake3.exe"
 $BUILD_COMMAND = "cargo"
@@ -55,7 +55,7 @@ $BASEQ3_DIR_NAME = "baseq3"
 $HDD_BASEQ3_SUBPATH = "2024/$BASEQ3_DIR_NAME"
 $PK3_PATTERN = "*.pk3"
 $REQUIRED_PK3S = 0..8 | ForEach-Object { "pak$_.pk3" }
-$C_REPO_ROOT = Join-Path -Path $env:code_root_dir -ChildPath "Code2/C/ioq3"
+$C_REPO_ROOT = Join-Path -Path $env:code_root_dir -ChildPath "dev/c/ioq3"
 $C_BUILD_DIR_PATTERN = "build*"
 $C_BASEQ3_SEARCH_DEPTH = 3
 $DIST_ROOT = Join-Path -Path $REPO_ROOT -ChildPath (Split-Path -Path $DIST_SUBPATH -Parent)

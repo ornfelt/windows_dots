@@ -24,7 +24,7 @@ if ([string]::IsNullOrWhiteSpace($codeRoot)) {
     exit 1
 }
 
-$projectDir = Join-Path $codeRoot "Code2/C#/my_csharp/CmakeHelper"
+$projectDir = Join-Path $codeRoot "dev/cs/my_csharp/CmakeHelper"
 $csproj = Join-Path $projectDir "CmakeHelper.csproj"
 
 if (-not (Test-Path $csproj)) {

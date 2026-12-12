@@ -21,7 +21,7 @@ if (-not $env:code_root_dir -or $env:code_root_dir.Trim() -eq "") {
 }
 
 # Resolve binary dir
-$baseBinDir = Join-Path $env:code_root_dir "Code/ml/llama.cpp/build/bin"
+$baseBinDir = Join-Path $env:code_root_dir "code/ml/llama.cpp/build/bin"
 
 $binaryDir = Join-Path $baseBinDir "Release"
 if (-not (Test-Path -LiteralPath $binaryDir -PathType Container)) {

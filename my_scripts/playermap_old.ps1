@@ -3,7 +3,7 @@ $server = $args[0]
 if ($server -eq "tcore")
 {
 	echo "Launching tcore playermap: php -S localhost:8000"
-	$basePath = Join-Path -Path $env:code_root_dir -ChildPath "Code2\Python\wander_nodes_util\tcore_map\playermap"
+	$basePath = Join-Path -Path $env:code_root_dir -ChildPath "dev\py\wander_nodes_util\tcore_map\playermap"
 
 	if (Test-Path $basePath) {
 		$path = $basePath
@@ -14,7 +14,7 @@ if ($server -eq "tcore")
 else
 {
 	echo "Launching acore playermap: php -S localhost:8000"
-	$basePath = Join-Path -Path $env:code_root_dir -ChildPath "Code2\Python\wander_nodes_util\acore_map\playermap"
+	$basePath = Join-Path -Path $env:code_root_dir -ChildPath "dev\py\wander_nodes_util\acore_map\playermap"
 
 	if (Test-Path $basePath) {
 		$path = $basePath

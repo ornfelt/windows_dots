@@ -59,7 +59,7 @@ $LINK_SAME_VOLUME = $true
 # The Rust port; `cargo xtask dist --release` builds the workspace and lays the binaries out as
 # the C install does: <dist>/JediAcademy/{openjk,openjk_sp,openjkded}.<arch>.exe, the renderers,
 # OpenJK/ and base/ with the modules; <dist>/JediOutcast/openjo_sp.<arch>.exe, ...
-$REPO_ROOT = Join-Path -Path $CODE_ROOT -ChildPath "Code2/Rust/openjk-rs"
+$REPO_ROOT = Join-Path -Path $CODE_ROOT -ChildPath "dev/rs/openjk-rs"
 $DEFAULT_DIST_SUBPATH = "target/dist/release"
 $BUILD_COMMAND = "cargo"
 $RELEASE_BUILD_ARGS = @("xtask", "dist", "--release")
@@ -112,7 +112,7 @@ $REQUIRED_PK3S = @{ $JA_DIR = @("assets0.pk3", "assets1.pk3", "assets2.pk3", "as
 # Where the game data is linked from: the C build's install (openjk.ps1's), i.e. the
 # CMAKE_INSTALL_PREFIX of each C build tree (%LOCALAPPDATA%\openjk when that is under Program
 # Files, as openjk.ps1 installs there), then that default prefix; then other dist dirs here
-$C_REPO_ROOT_CANDIDATES = @((Join-Path -Path $CODE_ROOT -ChildPath "Code/c++/OpenJK"), (Join-Path -Path $CODE_ROOT -ChildPath "Code2/C++/OpenJK"))
+$C_REPO_ROOT_CANDIDATES = @((Join-Path -Path $CODE_ROOT -ChildPath "code/cpp/OpenJK"), (Join-Path -Path $CODE_ROOT -ChildPath "dev/cpp/OpenJK"))
 $C_BUILD_DIR_PATTERN = "build*"
 $CMAKE_CACHE_NAME = "CMakeCache.txt"
 $INSTALL_PREFIX_VAR = "CMAKE_INSTALL_PREFIX"

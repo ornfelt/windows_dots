@@ -366,121 +366,121 @@ function Show-ProjectMulti {
 
 $matched = $false
 
-# code2 -> go -> my_web_wow
-if (Test-PathContainsInOrder @("code2", "go", "my_web_wow")) {
+# dev -> go -> my_web_wow
+if (Test-PathContainsInOrder @("dev", "go", "my_web_wow")) {
     Show-Project -HeaderText 'Go (my_web_wow)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/Wow/tools/my_wow/go/my_web_wow/main.go'
+                 -RelativePath 'dev/wow/my_wow/go/my_web_wow/main.go'
     $matched = $true
 }
 
-# code2 -> go -> tbc
-elseif (Test-PathContainsInOrder @("code2", "go", "tbc")) {
+# dev -> go -> tbc
+elseif (Test-PathContainsInOrder @("dev", "go", "tbc")) {
     Show-Project -HeaderText 'Go (tbc)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/Wow/tools/my_wow/go/tbc/main.go'
+                 -RelativePath 'dev/wow/my_wow/go/tbc/main.go'
     $matched = $true
 }
 
-# code2 -> rust -> my_web_wow
-elseif (Test-PathContainsInOrder @("code2", "rust", "my_web_wow")) {
+# dev -> rust -> my_web_wow
+elseif (Test-PathContainsInOrder @("dev", "rust", "my_web_wow")) {
     Show-Project -HeaderText 'Rust (my_web_wow)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/Wow/tools/my_wow/rust/my_web_wow/src/main.rs'
+                 -RelativePath 'dev/wow/my_wow/rust/my_web_wow/src/main.rs'
     $matched = $true
 }
 
-# code2 -> rust -> tbc
-elseif (Test-PathContainsInOrder @("code2", "rust", "tbc")) {
+# dev -> rust -> tbc
+elseif (Test-PathContainsInOrder @("dev", "rust", "tbc")) {
     Show-Project -HeaderText 'Rust (tbc)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/Wow/tools/my_wow/rust/tbc/src/main.rs'
+                 -RelativePath 'dev/wow/my_wow/rust/tbc/src/main.rs'
     $matched = $true
 }
 
-# code2 -> py -> my_web_wow
-elseif (Test-PathContainsInOrder @("code2", "py", "my_web_wow")) {
+# dev -> py -> my_web_wow
+elseif (Test-PathContainsInOrder @("dev", "py", "my_web_wow")) {
     Show-Project -HeaderText 'Python (my_web_wow)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/Wow/tools/my_wow/python/my_web_wow/main.py'
+                 -RelativePath 'dev/wow/my_wow/python/my_web_wow/main.py'
     $matched = $true
 }
 
-# code2 -> py -> tbc
-elseif (Test-PathContainsInOrder @("code2", "py", "tbc")) {
+# dev -> py -> tbc
+elseif (Test-PathContainsInOrder @("dev", "py", "tbc")) {
     Show-Project -HeaderText 'Python (tbc)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/Wow/tools/my_wow/python/tbc/main.py'
+                 -RelativePath 'dev/wow/my_wow/python/tbc/main.py'
     $matched = $true
 }
 
-# code2 -> c# -> my_web_wow
-elseif (Test-PathContainsInOrder @("code2", "c#", "my_web_wow")) {
+# dev -> c# -> my_web_wow
+elseif (Test-PathContainsInOrder @("dev", "c#", "my_web_wow")) {
     Show-Project -HeaderText 'C# (my_web_wow)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/Wow/tools/my_wow/c#/my_web_wow/my_web_wow/Program.cs'
+                 -RelativePath 'dev/wow/my_wow/c#/my_web_wow/my_web_wow/Program.cs'
     $matched = $true
 }
 
-# code2 -> c# -> tbc
-elseif (Test-PathContainsInOrder @("code2", "c#", "tbc")) {
+# dev -> c# -> tbc
+elseif (Test-PathContainsInOrder @("dev", "c#", "tbc")) {
     Show-Project -HeaderText 'C# (tbc)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/Wow/tools/my_wow/c#/tbc/tbc/Program.cs'
+                 -RelativePath 'dev/wow/my_wow/c#/tbc/tbc/Program.cs'
     $matched = $true
 }
 
-# code2 -> gfx -> wc_testing_go   (must come before wc_testing)
-elseif (Test-PathContainsInOrder @("code2", "gfx", "wc_testing_go")) {
+# dev -> gfx -> wc_testing_go   (must come before wc_testing)
+elseif (Test-PathContainsInOrder @("dev", "gfx", "wc_testing_go")) {
     Show-ProjectMulti -HeaderText 'WC Testing (Go)' `
                       -EnvVarName 'code_root_dir' `
                       -RelativePaths @(
-                          'Code2/General/gfx/wc_testing_go/adt_app.go',
-                          'Code2/General/gfx/wc_testing_go/m2_app.go',
-                          'Code2/General/gfx/wc_testing_go/wdl_app.go',
-                          'Code2/General/gfx/wc_testing_go/wmo_app.go'
+                          'dev/x/gfx/wc_testing_go/adt_app.go',
+                          'dev/x/gfx/wc_testing_go/m2_app.go',
+                          'dev/x/gfx/wc_testing_go/wdl_app.go',
+                          'dev/x/gfx/wc_testing_go/wmo_app.go'
                       ) `
                       -Filters $Filters
     $matched = $true
 }
 
-# code2 -> gfx -> wc_testing_py   (must come before wc_testing)
-elseif (Test-PathContainsInOrder @("code2", "gfx", "wc_testing_py")) {
+# dev -> gfx -> wc_testing_py   (must come before wc_testing)
+elseif (Test-PathContainsInOrder @("dev", "gfx", "wc_testing_py")) {
     Show-ProjectMulti -HeaderText 'WC Testing (Python)' `
                       -EnvVarName 'code_root_dir' `
                       -RelativePaths @(
-                          'Code2/General/gfx/wc_testing_py/adt_app.py',
-                          'Code2/General/gfx/wc_testing_py/m2_app.py',
-                          'Code2/General/gfx/wc_testing_py/wdl_app.py',
-                          'Code2/General/gfx/wc_testing_py/wmo_app.py'
+                          'dev/x/gfx/wc_testing_py/adt_app.py',
+                          'dev/x/gfx/wc_testing_py/m2_app.py',
+                          'dev/x/gfx/wc_testing_py/wdl_app.py',
+                          'dev/x/gfx/wc_testing_py/wmo_app.py'
                       ) `
                       -Filters $Filters
     $matched = $true
 }
 
-# code2 -> gfx -> wc_testing_rs   (must come before wc_testing)
-elseif (Test-PathContainsInOrder @("code2", "gfx", "wc_testing_rs")) {
+# dev -> gfx -> wc_testing_rs   (must come before wc_testing)
+elseif (Test-PathContainsInOrder @("dev", "gfx", "wc_testing_rs")) {
     Show-ProjectMulti -HeaderText 'WC Testing (Rust)' `
                       -EnvVarName 'code_root_dir' `
                       -RelativePaths @(
-                          'Code2/General/gfx/wc_testing_rs/src/adt_app.rs',
-                          'Code2/General/gfx/wc_testing_rs/src/m2_app.rs',
-                          'Code2/General/gfx/wc_testing_rs/src/wdl_app.rs',
-                          'Code2/General/gfx/wc_testing_rs/src/wmo_app.rs'
+                          'dev/x/gfx/wc_testing_rs/src/adt_app.rs',
+                          'dev/x/gfx/wc_testing_rs/src/m2_app.rs',
+                          'dev/x/gfx/wc_testing_rs/src/wdl_app.rs',
+                          'dev/x/gfx/wc_testing_rs/src/wmo_app.rs'
                       ) `
                       -Filters $Filters
     $matched = $true
 }
 
-# code2 -> gfx -> wc_testing   (C# variant, plain name)
-elseif (Test-PathContainsInOrder @("code2", "gfx", "wc_testing")) {
+# dev -> gfx -> wc_testing   (C# variant, plain name)
+elseif (Test-PathContainsInOrder @("dev", "gfx", "wc_testing")) {
     Show-ProjectMulti -HeaderText 'WC Testing (C#)' `
                       -EnvVarName 'code_root_dir' `
                       -RelativePaths @(
-                          'Code2/General/gfx/wc_testing/AdtApp.cs',
-                          'Code2/General/gfx/wc_testing/M2App.cs',
-                          'Code2/General/gfx/wc_testing/WdlApp.cs',
-                          'Code2/General/gfx/wc_testing/WmoApp.cs'
+                          'dev/x/gfx/wc_testing/AdtApp.cs',
+                          'dev/x/gfx/wc_testing/M2App.cs',
+                          'dev/x/gfx/wc_testing/WdlApp.cs',
+                          'dev/x/gfx/wc_testing/WmoApp.cs'
                       ) `
                       -Filters $Filters
     $matched = $true
@@ -526,15 +526,15 @@ elseif ((Test-PathContainsInOrder @("my_notes", "scripts", "live_plotext")) -or
     $matched = $true
 }
 
-# code2 -> webwowviewer   (prefer .ts, fall back to .js)
-elseif (Test-PathContainsInOrder @("code2", "webwowviewer")) {
+# dev -> webwowviewer   (prefer .ts, fall back to .js)
+elseif (Test-PathContainsInOrder @("dev", "webwowviewer")) {
     Write-Header 'Web WoW Viewer (npm)'
     $root = [Environment]::GetEnvironmentVariable('code_root_dir')
     if ([string]::IsNullOrWhiteSpace($root)) {
         Write-Warn "  [!] Environment variable '`$Env:code_root_dir' is not set."
     } else {
-        $tsPath = Join-Path $root 'Code2/Wow/tools/WebWowViewer/js/application/angular/app_wow.ts'
-        $jsPath = Join-Path $root 'Code2/Wow/tools/WebWowViewer/js/application/angular/app_wowjs.js'
+        $tsPath = Join-Path $root 'dev/wow/WebWowViewer/js/application/angular/app_wow.ts'
+        $jsPath = Join-Path $root 'dev/wow/WebWowViewer/js/application/angular/app_wowjs.js'
         if (Test-Path -LiteralPath $tsPath) {
             Render-UsageFromFile -FilePath $tsPath
         } elseif (Test-Path -LiteralPath $jsPath) {
@@ -548,8 +548,8 @@ elseif (Test-PathContainsInOrder @("code2", "webwowviewer")) {
     $matched = $true
 }
 
-# code2 -> spelunker
-elseif (Test-PathContainsInOrder @("code2", "spelunker")) {
+# dev -> spelunker
+elseif (Test-PathContainsInOrder @("dev", "spelunker")) {
     Write-Header "Spelunker"
     Write-Label "setup:"
     if ($isLinux) {
@@ -572,8 +572,8 @@ elseif (Test-PathContainsInOrder @("code2", "spelunker")) {
     $matched = $true
 }
 
-# code2 -> azeroth-web-proxy  (must come before azeroth-web)
-elseif (Test-PathContainsInOrder @("code2", "azeroth-web-proxy")) {
+# dev -> azeroth-web-proxy  (must come before azeroth-web)
+elseif (Test-PathContainsInOrder @("dev", "azeroth-web-proxy")) {
     Write-Header "Azeroth Web Proxy"
     Write-Cmd   "npm start"
     Write-Host  ""
@@ -590,8 +590,8 @@ elseif (Test-PathContainsInOrder @("code2", "azeroth-web-proxy")) {
     $matched = $true
 }
 
-# code2 -> azeroth-web
-elseif (Test-PathContainsInOrder @("code2", "azeroth-web")) {
+# dev -> azeroth-web
+elseif (Test-PathContainsInOrder @("dev", "azeroth-web")) {
     Write-Header "Azeroth Web"
     Write-Cmd   "npm install -g typescript"
     Write-Cmd   "npm run dev"
@@ -609,8 +609,8 @@ elseif (Test-PathContainsInOrder @("code2", "azeroth-web")) {
     $matched = $true
 }
 
-# code2 -> wowser
-elseif (Test-PathContainsInOrder @("code2", "wowser")) {
+# dev -> wowser
+elseif (Test-PathContainsInOrder @("dev", "wowser")) {
     Write-Header "Wowser"
     Write-Label "Run script in my_notes via:"
     if ($isLinux) {
@@ -633,32 +633,32 @@ elseif (Test-PathContainsInOrder @("code2", "wowser")) {
     $matched = $true
 }
 
-# code2 -> my_js -> mysql
-elseif (Test-PathContainsInOrder @("code2", "my_js", "mysql")) {
+# dev -> my_js -> mysql
+elseif (Test-PathContainsInOrder @("dev", "my_js", "mysql")) {
     Show-Project -HeaderText 'my_js / MySQL' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/Javascript/my_js/Testing/mysql/main.js'
+                 -RelativePath 'dev/js/my_js/Testing/mysql/main.js'
     $matched = $true
 }
 
-# code2 -> my_js -> navigation -> ffi-napi   (must come before plain navigation)
-elseif (Test-PathContainsInOrder @("code2", "my_js", "navigation", "ffi-napi")) {
+# dev -> my_js -> navigation -> ffi-napi   (must come before plain navigation)
+elseif (Test-PathContainsInOrder @("dev", "my_js", "navigation", "ffi-napi")) {
     Show-Project -HeaderText 'my_js / Navigation (ffi-napi)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/Javascript/my_js/Testing/navigation/ffi-napi/main.js'
+                 -RelativePath 'dev/js/my_js/Testing/navigation/ffi-napi/main.js'
     $matched = $true
 }
 
-# code2 -> my_js -> navigation
-elseif (Test-PathContainsInOrder @("code2", "my_js", "navigation")) {
+# dev -> my_js -> navigation
+elseif (Test-PathContainsInOrder @("dev", "my_js", "navigation")) {
     Show-Project -HeaderText 'my_js / Navigation' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/Javascript/my_js/Testing/navigation/main.js'
+                 -RelativePath 'dev/js/my_js/Testing/navigation/main.js'
     $matched = $true
 }
 
-# code2 -> my_js -> keybinds
-elseif (Test-PathContainsInOrder @("code2", "my_js", "keybinds")) {
+# dev -> my_js -> keybinds
+elseif (Test-PathContainsInOrder @("dev", "my_js", "keybinds")) {
     Write-Header "my_js / Keybinds"
     Write-Label "do this:"
     Write-Cmd   "npm run dev"
@@ -683,179 +683,179 @@ elseif (Test-PathContainsInOrder @("my_notes", "latest-orders-ts")) {
     $matched = $true
 }
 
-# code2 -> gfx -> render_exported_m2_gfx_go
-elseif (Test-PathContainsInOrder @("code2", "gfx", "render_exported_m2_gfx_go")) {
+# dev -> gfx -> render_exported_m2_gfx_go
+elseif (Test-PathContainsInOrder @("dev", "gfx", "render_exported_m2_gfx_go")) {
     Show-Project -HeaderText 'Render Exported M2 GFX (Go)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/gfx/render_exported_m2_gfx_go/main.go'
+                 -RelativePath 'dev/x/gfx/render_exported_m2_gfx_go/main.go'
     $matched = $true
 }
 
-# code2 -> gfx -> render_exported_m2_gfx_py
-elseif (Test-PathContainsInOrder @("code2", "gfx", "render_exported_m2_gfx_py")) {
+# dev -> gfx -> render_exported_m2_gfx_py
+elseif (Test-PathContainsInOrder @("dev", "gfx", "render_exported_m2_gfx_py")) {
     Show-Project -HeaderText 'Render Exported M2 GFX (Python)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/gfx/render_exported_m2_gfx_py/main.py'
+                 -RelativePath 'dev/x/gfx/render_exported_m2_gfx_py/main.py'
     $matched = $true
 }
 
-# code2 -> gfx -> render_exported_m2_gfx_rs
-elseif (Test-PathContainsInOrder @("code2", "gfx", "render_exported_m2_gfx_rs")) {
+# dev -> gfx -> render_exported_m2_gfx_rs
+elseif (Test-PathContainsInOrder @("dev", "gfx", "render_exported_m2_gfx_rs")) {
     Show-Project -HeaderText 'Render Exported M2 GFX (Rust)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/gfx/render_exported_m2_gfx_rs/src/main.rs'
+                 -RelativePath 'dev/x/gfx/render_exported_m2_gfx_rs/src/main.rs'
     $matched = $true
 }
 
-# code2 -> gfx -> render_exported_m2_gfx
-elseif (Test-PathContainsInOrder @("code2", "gfx", "render_exported_m2_gfx")) {
+# dev -> gfx -> render_exported_m2_gfx
+elseif (Test-PathContainsInOrder @("dev", "gfx", "render_exported_m2_gfx")) {
     Show-Project -HeaderText 'Render Exported M2 GFX (C#)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/gfx/render_exported_m2_gfx/Program.cs'
+                 -RelativePath 'dev/x/gfx/render_exported_m2_gfx/Program.cs'
     $matched = $true
 }
 
-# code2 -> gfx -> render_exported_m2
-elseif (Test-PathContainsInOrder @("code2", "gfx", "render_exported_m2")) {
+# dev -> gfx -> render_exported_m2
+elseif (Test-PathContainsInOrder @("dev", "gfx", "render_exported_m2")) {
     Show-Project -HeaderText 'Render Exported M2 (C#)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/gfx/render_exported_m2/Program.cs'
+                 -RelativePath 'dev/x/gfx/render_exported_m2/Program.cs'
     $matched = $true
 }
 
-# code2 -> gfx -> render_exported_wmo_gfx_go
-elseif (Test-PathContainsInOrder @("code2", "gfx", "render_exported_wmo_gfx_go")) {
+# dev -> gfx -> render_exported_wmo_gfx_go
+elseif (Test-PathContainsInOrder @("dev", "gfx", "render_exported_wmo_gfx_go")) {
     Show-Project -HeaderText 'Render Exported WMO GFX (Go)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/gfx/render_exported_wmo_gfx_go/main.go'
+                 -RelativePath 'dev/x/gfx/render_exported_wmo_gfx_go/main.go'
     $matched = $true
 }
 
-# code2 -> gfx -> render_exported_wmo_gfx_py
-elseif (Test-PathContainsInOrder @("code2", "gfx", "render_exported_wmo_gfx_py")) {
+# dev -> gfx -> render_exported_wmo_gfx_py
+elseif (Test-PathContainsInOrder @("dev", "gfx", "render_exported_wmo_gfx_py")) {
     Show-Project -HeaderText 'Render Exported WMO GFX (Python)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/gfx/render_exported_wmo_gfx_py/main.py'
+                 -RelativePath 'dev/x/gfx/render_exported_wmo_gfx_py/main.py'
     $matched = $true
 }
 
-# code2 -> gfx -> render_exported_wmo_gfx_rs
-elseif (Test-PathContainsInOrder @("code2", "gfx", "render_exported_wmo_gfx_rs")) {
+# dev -> gfx -> render_exported_wmo_gfx_rs
+elseif (Test-PathContainsInOrder @("dev", "gfx", "render_exported_wmo_gfx_rs")) {
     Show-Project -HeaderText 'Render Exported WMO GFX (Rust)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/gfx/render_exported_wmo_gfx_rs/src/main.rs'
+                 -RelativePath 'dev/x/gfx/render_exported_wmo_gfx_rs/src/main.rs'
     $matched = $true
 }
 
-# code2 -> gfx -> render_exported_wmo_gfx
-elseif (Test-PathContainsInOrder @("code2", "gfx", "render_exported_wmo_gfx")) {
+# dev -> gfx -> render_exported_wmo_gfx
+elseif (Test-PathContainsInOrder @("dev", "gfx", "render_exported_wmo_gfx")) {
     Show-Project -HeaderText 'Render Exported WMO GFX (C#)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/gfx/render_exported_wmo_gfx/Program.cs'
+                 -RelativePath 'dev/x/gfx/render_exported_wmo_gfx/Program.cs'
     $matched = $true
 }
 
-# code2 -> gfx -> render_exported_wmo
-elseif (Test-PathContainsInOrder @("code2", "gfx", "render_exported_wmo")) {
+# dev -> gfx -> render_exported_wmo
+elseif (Test-PathContainsInOrder @("dev", "gfx", "render_exported_wmo")) {
     Show-Project -HeaderText 'Render Exported WMO (C#)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/gfx/render_exported_wmo/Program.cs'
+                 -RelativePath 'dev/x/gfx/render_exported_wmo/Program.cs'
     $matched = $true
 }
 
-# code2 -> gfx -> wc_clean_new_go
-elseif (Test-PathContainsInOrder @("code2", "gfx", "wc_clean_new_go")) {
+# dev -> gfx -> wc_clean_new_go
+elseif (Test-PathContainsInOrder @("dev", "gfx", "wc_clean_new_go")) {
     Show-Project -HeaderText 'WC Clean New (Go)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/gfx/wc_clean_new_go/main.go'
+                 -RelativePath 'dev/x/gfx/wc_clean_new_go/main.go'
     $matched = $true
 }
 
-# code2 -> gfx -> wc_clean_new_cs
-elseif (Test-PathContainsInOrder @("code2", "gfx", "wc_clean_new_cs")) {
+# dev -> gfx -> wc_clean_new_cs
+elseif (Test-PathContainsInOrder @("dev", "gfx", "wc_clean_new_cs")) {
     Show-Project -HeaderText 'WC Clean New (C#)' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/gfx/wc_clean_new_cs/Program.cs'
+                 -RelativePath 'dev/x/gfx/wc_clean_new_cs/Program.cs'
     $matched = $true
 }
 
-# code2 -> space -> BlackholeGfx
-elseif (Test-PathContainsInOrder @("code2", "space", "blackholegfx")) {
+# dev -> space -> BlackholeGfx
+elseif (Test-PathContainsInOrder @("dev", "space", "blackholegfx")) {
     Show-Project -HeaderText 'Blackhole GFX' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/C++/space/cs/BlackholeGfx/Program.cs'
+                 -RelativePath 'dev/cpp/space/cs/BlackholeGfx/Program.cs'
     $matched = $true
 }
 
-# code2 -> space -> SolarSystemGfx
-elseif (Test-PathContainsInOrder @("code2", "space", "solarsystemgfx")) {
+# dev -> space -> SolarSystemGfx
+elseif (Test-PathContainsInOrder @("dev", "space", "solarsystemgfx")) {
     Show-Project -HeaderText 'Solar System GFX' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/C++/space/cs/SolarSystemGfx/Program.cs'
+                 -RelativePath 'dev/cpp/space/cs/SolarSystemGfx/Program.cs'
     $matched = $true
 }
 
-# code2 -> gfx -> wow-rs-gfx
-elseif (Test-PathContainsInOrder @("code2", "gfx", "wow-rs-gfx")) {
+# dev -> gfx -> wow-rs-gfx
+elseif (Test-PathContainsInOrder @("dev", "gfx", "wow-rs-gfx")) {
     Show-Project -HeaderText 'wow-rs-gfx' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/gfx/wow-rs-gfx/src/main.rs'
+                 -RelativePath 'dev/x/gfx/wow-rs-gfx/src/main.rs'
     $matched = $true
 }
 
-# code2 -> gfx -> wow-rs
-elseif (Test-PathContainsInOrder @("code2", "gfx", "wow-rs")) {
+# dev -> gfx -> wow-rs
+elseif (Test-PathContainsInOrder @("dev", "gfx", "wow-rs")) {
     Show-Project -HeaderText 'wow-rs' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/gfx/wow-rs/src/main.rs'
+                 -RelativePath 'dev/x/gfx/wow-rs/src/main.rs'
     $matched = $true
 }
 
-# code2 -> gfx -> lrc
-elseif (Test-PathContainsInOrder @("code2", "gfx", "lrc")) {
+# dev -> gfx -> lrc
+elseif (Test-PathContainsInOrder @("dev", "gfx", "lrc")) {
     Show-Project -HeaderText 'LRC GFX' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/gfx/lrc/gfx/lrc_gfx.py'
+                 -RelativePath 'dev/x/gfx/lrc/gfx/lrc_gfx.py'
     $matched = $true
 }
 
-# code2 -> gfx -> double_slit
-elseif (Test-PathContainsInOrder @("code2", "gfx", "double_slit")) {
+# dev -> gfx -> double_slit
+elseif (Test-PathContainsInOrder @("dev", "gfx", "double_slit")) {
     Show-Project -HeaderText 'Double Slit' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/gfx/double_slit/Program.cs'
+                 -RelativePath 'dev/x/gfx/double_slit/Program.cs'
     $matched = $true
 }
 
-# code2 -> general -> find-all-custom-types
-elseif (Test-PathContainsInOrder @("code2", "general", "find-all-custom-types")) {
+# dev -> x -> find-all-custom-types
+elseif (Test-PathContainsInOrder @("dev", "x", "find-all-custom-types")) {
     Show-Project -HeaderText 'Find All Custom Types' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/utils/treesitter/find-all-custom-types/analyze-csharp.ts'
+                 -RelativePath 'dev/x/utils/treesitter/find-all-custom-types/analyze-csharp.ts'
     $matched = $true
 }
 
-# code2 -> general -> find-custom-types
-elseif (Test-PathContainsInOrder @("code2", "general", "find-custom-types")) {
+# dev -> x -> find-custom-types
+elseif (Test-PathContainsInOrder @("dev", "x", "find-custom-types")) {
     Show-Project -HeaderText 'Find Custom Types' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/utils/treesitter/find-custom-types/find-custom-types.ts'
+                 -RelativePath 'dev/x/utils/treesitter/find-custom-types/find-custom-types.ts'
     $matched = $true
 }
 
-# code2 -> general -> gen-skeleton
-elseif (Test-PathContainsInOrder @("code2", "general", "gen-skeleton")) {
+# dev -> x -> gen-skeleton
+elseif (Test-PathContainsInOrder @("dev", "x", "gen-skeleton")) {
     Show-Project -HeaderText 'Gen Skeleton' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/utils/treesitter/gen-skeleton/gen-skeleton.ts'
+                 -RelativePath 'dev/x/utils/treesitter/gen-skeleton/gen-skeleton.ts'
     $matched = $true
 }
 
-# code2 -> general -> FlowDocGen
-elseif (Test-PathContainsInOrder @("code2", "general", "flowdocgen")) {
+# dev -> x -> FlowDocGen
+elseif (Test-PathContainsInOrder @("dev", "x", "flowdocgen")) {
     Show-Project -HeaderText 'FlowDocGen' `
                  -EnvVarName 'code_root_dir' `
-                 -RelativePath 'Code2/General/utils/FlowDocGen/Program.cs'
+                 -RelativePath 'dev/x/utils/FlowDocGen/Program.cs'
     $matched = $true
 }
 

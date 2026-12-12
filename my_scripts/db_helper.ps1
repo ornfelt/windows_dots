@@ -14,7 +14,7 @@ if ([string]::IsNullOrWhiteSpace($codeRoot)) {
     exit 1
 }
 
-$projectDir = Join-Path $codeRoot "Code2/C#/my_csharp/DbHelper"
+$projectDir = Join-Path $codeRoot "dev/cs/my_csharp/DbHelper"
 $csproj = Join-Path $projectDir "DbHelper.csproj"
 
 if (-not (Test-Path $csproj)) {

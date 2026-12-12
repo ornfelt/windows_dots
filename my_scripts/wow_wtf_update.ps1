@@ -34,7 +34,7 @@ function Show-Usage {
     Write-Host @"
 Copies the WoW install's WTF Account folder and Config.wtf (as <UserDomain>_Config.wtf) of that
 version (`$env:wow_dir / `$env:wow_tbc_dir / `$env:wow_classic_dir) into wow_addons
-(Code2\Wow\addons\wow_addons\<version>\WTF), replacing its Account folder.
+(dev\wow\wow_addons\<version>\WTF), replacing its Account folder.
 
 With benilla / cenilla it instead copies that client's own WTF files (its benilla-config /
 cenilla-config) into wow_addons' classic Account folder, the reverse of 'wow_wtf_fix benilla':
@@ -45,8 +45,8 @@ cenilla-config) into wow_addons' classic Account folder, the reverse of 'wow_wtf
     account, or account=<name>
   Every other file in the Account folder is kept; Config.wtf is not touched (the clients keep config.toml).
   benilla: `$env:BENILLA_HOME when set (cenilla reads it too), else dir=<checkout>, else the only
-  Code2\Wow\tools\benilla* checkout with a benilla-config, else a menu (Enter = the last one used);
-  cenilla: Code2\Wow\tools\cenilla\cenilla-config.
+  dev\wow\benilla* checkout with a benilla-config, else a menu (Enter = the last one used);
+  cenilla: dev\wow\cenilla\cenilla-config.
 
 Usage: .\wow_wtf_update.ps1 [classic|tbc|wotlk]  (default: wotlk, case insensitive)
        .\wow_wtf_update.ps1 benilla|cenilla [dir=<checkout>] [account=<name>] [--debug]
@@ -73,8 +73,8 @@ $DEBUG_TOKENS = @('--debug', '-debug', 'debug')
 $ACCOUNT_ARG = 'account='
 $DIR_ARG = 'dir='
 $CLIENT_WOW_ENV = 'wow_classic_dir'
-$TOOLS_ROOT = Join-Path $env:code_root_dir 'Code2\Wow\tools'
-$ADDONS_WTF_DIR = Join-Path $env:code_root_dir "Code2\Wow\addons\wow_addons\$CLIENT_VERSION\WTF"
+$TOOLS_ROOT = Join-Path $env:code_root_dir 'dev\wow'
+$ADDONS_WTF_DIR = Join-Path $env:code_root_dir "dev\wow\wow_addons\$CLIENT_VERSION\WTF"
 # A benilla checkout is a benilla* dir holding the client crate (benilla.ps1's rule)
 $BENILLA_PATTERN = 'benilla*'
 $BENILLA_PREFIX = 'benilla-'
@@ -352,7 +352,7 @@ switch ($ver) {
 
 # Resolve the root paths
 $wowRoot   = (Get-Item "env:$wowEnv").Value
-$destRoot  = Join-Path $env:code_root_dir "Code2\Wow\addons\wow_addons\$addonSubDir"
+$destRoot  = Join-Path $env:code_root_dir "dev\wow\wow_addons\$addonSubDir"
 
 # Ensure the WOW directory exists
 if (-not (Test-Path $wowRoot)) {

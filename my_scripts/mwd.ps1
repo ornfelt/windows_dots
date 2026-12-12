@@ -1,4 +1,4 @@
-$basePath = Join-Path -Path $env:code_root_dir -ChildPath "Code2\Wow\tools\my_wow_docs"
+$basePath = Join-Path -Path $env:code_root_dir -ChildPath "dev\wow\my_wow_docs"
 
 if (Test-Path -LiteralPath $basePath -PathType Container) {
     Set-Location -LiteralPath $basePath

@@ -1,4 +1,4 @@
-$basePath = Join-Path -Path $env:code_root_dir -ChildPath "Code\c++\openmw\MSVC2022_64\RelWithDebInfo"
+$basePath = Join-Path -Path $env:code_root_dir -ChildPath "code\cpp\openmw\MSVC2022_64\RelWithDebInfo"
 
 if (Test-Path $basePath) {
     $path = $basePath

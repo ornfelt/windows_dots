@@ -8,9 +8,9 @@ param (
 # .\copy_path.ps1 "C:/Users/jonas\OneDrive\Documents\my_notes\notes\"
 # .\copy_path.ps1 "{my_notes_path}\notes"
 # .\copy_path.ps1 "{my_notes_path}\notes" 1
-# .\copy_path.ps1 "C:/Users/jonas/Code/unity/quake3-movement-unity3d/CPMPlayer.js"
-# .\copy_path.ps1 "{code_root_dir}/Code/yaml/PetStore/postgres_db_script"
-# .\copy_path.ps1 "{code_root_dir}/Code/yaml/PetStore/postgres_db_script" 1
+# .\copy_path.ps1 "C:/Users/jonas/code/unity/quake3-movement-unity3d/CPMPlayer.js"
+# .\copy_path.ps1 "{code_root_dir}/code/yaml/PetStore/postgres_db_script"
+# .\copy_path.ps1 "{code_root_dir}/code/yaml/PetStore/postgres_db_script" 1
 
 $DebugPrints = $false
 #$DebugPrints = $true
@@ -75,10 +75,10 @@ function Replace-Path-BasedOnContext {
     if ($NoPlaceholders) {
         $InputPath = $InputPath -replace [regex]::Escape($NormalizedMyNotesPath), "{my_notes_path}"
 
-        $NormalizedCodeRootDirCheck = NormalizePath "$NormalizedCodeRootDir/Code*"
+        $NormalizedCodeRootDirChecks = @("code", "dev") | ForEach-Object { NormalizePath "$NormalizedCodeRootDir/$_*" }
 
-        if ($DebugPrints) { Write-Host "Debug: Checking if InputPath starts with '$NormalizedCodeRootDirCheck'" }
-        if ($InputPath -like $NormalizedCodeRootDirCheck) {
+        if ($DebugPrints) { Write-Host "Debug: Checking if InputPath starts with '$($NormalizedCodeRootDirChecks -join "' or '")'" }
+        if ($NormalizedCodeRootDirChecks | Where-Object { $InputPath -like $_ }) {
             if ($DebugPrints) { Write-Host "Debug: Match found. Replacing '$NormalizedCodeRootDir' with '{code_root_dir}' in InputPath." }
             $InputPath = $InputPath -replace [regex]::Escape($NormalizedCodeRootDir), "{code_root_dir}/"
         } else {

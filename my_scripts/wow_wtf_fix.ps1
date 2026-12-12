@@ -16,7 +16,7 @@
 
 function Show-Usage {
     Write-Host @"
-Copies the WTF Account folder of wow_addons (Code2\Wow\addons\wow_addons\<version>\WTF\Account)
+Copies the WTF Account folder of wow_addons (dev\wow\wow_addons\<version>\WTF\Account)
 into the WoW install of that version (`$env:wow_dir / `$env:wow_tbc_dir / `$env:wow_classic_dir),
 replacing the install's Account folder.
 
@@ -28,8 +28,8 @@ cache\, AddOns\, Diagnostics\ and shots.txt are kept):
   - the account-wide files (macros, bindings, SavedVariables, cache.md5) of one account: Config.wtf's
     realmName account, or account=<name>
   - the whole Account folder as it is in wtf-import\Account (for reference; the clients do not read it)
-  benilla: `$env:BENILLA_HOME when set (cenilla reads it too), else each Code2\Wow\tools\benilla* checkout's
-  benilla-config (a menu when there are several, Enter = all); cenilla: Code2\Wow\tools\cenilla\cenilla-config.
+  benilla: `$env:BENILLA_HOME when set (cenilla reads it too), else each dev\wow\benilla* checkout's
+  benilla-config (a menu when there are several, Enter = all); cenilla: dev\wow\cenilla\cenilla-config.
 
 Usage: .\wow_wtf_fix.ps1 [classic|tbc|wotlk]     (default: wotlk, case insensitive)
        .\wow_wtf_fix.ps1 benilla|cenilla [benilla|cenilla] [account=<name>] [--debug]
@@ -55,7 +55,7 @@ $VERSION_NAMES = @('classic', 'tbc', 'wotlk')
 $DEBUG_TOKENS = @('--debug', '-debug', 'debug')
 $ACCOUNT_ARG = 'account='
 $CLIENT_WOW_ENV = 'wow_classic_dir'
-$TOOLS_ROOT = Join-Path $env:code_root_dir 'Code2\Wow\tools'
+$TOOLS_ROOT = Join-Path $env:code_root_dir 'dev\wow'
 # A benilla checkout is a benilla* dir holding the client crate (benilla.ps1's rule)
 $BENILLA_PATTERN = 'benilla*'
 $BENILLA_MANIFEST = 'crates\benilla\Cargo.toml'
@@ -359,7 +359,7 @@ switch ($ver) {
 
 # Resolve the root paths
 $wowRoot = (Get-Item "env:$wowEnv").Value
-$destRoot = Join-Path $env:code_root_dir "Code2\Wow\addons\wow_addons\$addonSubDir"
+$destRoot = Join-Path $env:code_root_dir "dev\wow\wow_addons\$addonSubDir"
 
 # Ensure both paths exist
 if (-not (Test-Path $destRoot)) {

@@ -39,19 +39,19 @@ param(
 
 # Example usage:
 # Only required arg (non-recursive, file names only, output to dumped_files.txt in current dir)
-# .\dump_files.ps1 $Env:code_root_dir/Code2/C++/space/cs/BlackholeGfx/shaders/gl
+# .\dump_files.ps1 $Env:code_root_dir/dev/cpp/space/cs/BlackholeGfx/shaders/gl
 # Specify output file:
-# .\dump_files.ps1 "$Env:code_root_dir/Code2/C++/space/cs/BlackholeGfx/shaders/gl" "C:/temp/shader_dump.txt"
+# .\dump_files.ps1 "$Env:code_root_dir/dev/cpp/space/cs/BlackholeGfx/shaders/gl" "C:/temp/shader_dump.txt"
 # Recursive:
-# .\dump_files.ps1 "$Env:code_root_dir/Code2/C++/space/cs/BlackholeGfx/shaders" "C:/temp/shader_dump.txt" $true
+# .\dump_files.ps1 "$Env:code_root_dir/dev/cpp/space/cs/BlackholeGfx/shaders" "C:/temp/shader_dump.txt" $true
 # Recursive + full paths in headers:
-# .\dump_files.ps1 "$Env:code_root_dir/Code2/C++/space/cs/BlackholeGfx/shaders" "C:/temp/shader_dump.txt" $true $true
+# .\dump_files.ps1 "$Env:code_root_dir/dev/cpp/space/cs/BlackholeGfx/shaders" "C:/temp/shader_dump.txt" $true $true
 # Filter by extension:
-# .\dump_files.ps1 "$Env:code_root_dir/Code2/Wow/tools/my_wow/c++/my_web_wow/src" "C:/temp/dump.txt" $true $false @(".cpp", ".h")
+# .\dump_files.ps1 "$Env:code_root_dir/dev/wow/my_wow/c++/my_web_wow/src" "C:/temp/dump.txt" $true $false @(".cpp", ".h")
 # Use cwd and only .cs files:
 # .\dump_files.ps1 . -Extensions ".cs"
 # cpp example:
-# .\dump_files.ps1 "$Env:code_root_dir/Code2/Wow/tools/my_wow/c++/my_web_wow/src" -Extensions @(".cpp", ".c", ".h", ".hpp")
+# .\dump_files.ps1 "$Env:code_root_dir/dev/wow/my_wow/c++/my_web_wow/src" -Extensions @(".cpp", ".c", ".h", ".hpp")
 #
 # New options:
 # All .cs files recursively, ignoring the "obj" and "bin" dirs:
@@ -93,34 +93,34 @@ if ($InputDir -match '^(?i:help)$' -or $InputDir -in '-', '-h', '--help') {
     Write-Host ""
     Write-InfoAlt "Example usage:"
     Write-InfoAlt "  Only required arg (non-recursive, file names only, output to dumped_files.txt in current dir)"
-    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/Code2/C++/space/cs/BlackholeGfx/shaders/gl`""
+    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/dev/cpp/space/cs/BlackholeGfx/shaders/gl`""
     Write-Host ""
     Write-InfoAlt "  Specify output file:"
-    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/Code2/C++/space/cs/BlackholeGfx/shaders/gl`" `"C:/temp/shader_dump.txt`""
+    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/dev/cpp/space/cs/BlackholeGfx/shaders/gl`" `"C:/temp/shader_dump.txt`""
     Write-Host ""
     Write-InfoAlt "  Recursive:"
-    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/Code2/C++/space/cs/BlackholeGfx/shaders`" `"C:/temp/shader_dump.txt`" `$true"
+    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/dev/cpp/space/cs/BlackholeGfx/shaders`" `"C:/temp/shader_dump.txt`" `$true"
     Write-Host ""
     Write-InfoAlt "  Recursive + full paths in headers:"
-    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/Code2/C++/space/cs/BlackholeGfx/shaders`" `"C:/temp/shader_dump.txt`" `$true `$true"
+    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/dev/cpp/space/cs/BlackholeGfx/shaders`" `"C:/temp/shader_dump.txt`" `$true `$true"
     Write-Host ""
     Write-InfoAlt "  Filter by extension:"
-    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/Code2/C++/myproject`" `"C:/temp/dump.txt`" `$true `$false @(`".cpp`", `".h`")"
+    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/dev/cpp/myproject`" `"C:/temp/dump.txt`" `$true `$false @(`".cpp`", `".h`")"
     Write-Host ""
     Write-InfoAlt "  Use cwd and only .cs files:"
     Write-Info "    .\dump_files.ps1 . -Extensions `".cs`""
     Write-Host ""
     Write-InfoAlt "  C++ files (named params):"
-    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/Code2/Wow/tools/my_wow/c++/my_web_wow/src`" -Extensions @(`".cpp`", `".c`", `".h`", `".hpp`")"
+    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/dev/wow/my_wow/c++/my_web_wow/src`" -Extensions @(`".cpp`", `".c`", `".h`", `".hpp`")"
     Write-Host ""
     Write-InfoAlt "  Recursive + named params:"
-    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/Code2/C++/myproject`" -OutputFile `"C:/temp/dump.txt`" -Recursive `$true"
+    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/dev/cpp/myproject`" -OutputFile `"C:/temp/dump.txt`" -Recursive `$true"
     Write-Host ""
     Write-InfoAlt "  Recursive + extension filter (named params):"
-    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/Code2/C++/myproject`" -OutputFile `"C:/temp/dump.txt`" -Recursive `$true -Extensions @(`".cpp`", `".h`")"
+    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/dev/cpp/myproject`" -OutputFile `"C:/temp/dump.txt`" -Recursive `$true -Extensions @(`".cpp`", `".h`")"
     Write-Host ""
     Write-InfoAlt "  Recursive + full paths + extension filter (named params):"
-    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/Code2/C++/myproject`" -OutputFile `"C:/temp/dump.txt`" -Recursive `$true -UseFullPaths `$true -Extensions @(`".cpp`", `".h`")"
+    Write-Info "    .\dump_files.ps1 `"`$Env:code_root_dir/dev/cpp/myproject`" -OutputFile `"C:/temp/dump.txt`" -Recursive `$true -UseFullPaths `$true -Extensions @(`".cpp`", `".h`")"
     Write-Host ""
     Write-InfoAlt "  All .cs files recursively, ignoring the `"obj`" and `"bin`" dirs:"
     Write-Info "    .\dump_files.ps1 . -Recursive `$true -Extensions `".cs`" -ExcludeDirs @(`"obj`", `"bin`")"

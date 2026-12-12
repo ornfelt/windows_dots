@@ -9,7 +9,7 @@ param(
 # keycast.ps1 - start KeyCastOW, the on-screen keystroke display.
 #
 # The exe is looked up under:
-#   $Env:code_root_dir/Code/c++/KeyCastOW/build/<Config>/keycastow.exe
+#   $Env:code_root_dir/code/cpp/KeyCastOW/build/<Config>/keycastow.exe
 #
 # Usage:
 #   .\keycast.ps1                    run Release if it exists, otherwise Debug
@@ -31,8 +31,8 @@ function Write-Step { param([string]$Message) Write-Host $Message -ForegroundCol
 # ---------- Constants ----------
 $ExeName        = 'keycastow.exe'
 $ProcessName    = 'keycastow'
-$BuildRelPath   = 'Code2/C++/KeyCastOW/build'
-$SourceRelPath  = 'Code2/C++/KeyCastOW'
+$BuildRelPath   = 'dev/cpp/KeyCastOW/build'
+$SourceRelPath  = 'dev/cpp/KeyCastOW'
 $IniName        = 'keycastow.ini'
 $DefaultConfigs = @('Release', 'Debug')
 

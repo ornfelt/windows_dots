@@ -1,7 +1,7 @@
-$scriptPath = "$env:code_root_dir/Code2/Wow/tools/my_wow/cd_and_print.ps1"
+$scriptPath = "$env:code_root_dir/dev/wow/my_wow/cd_and_print.ps1"
 
 if (Test-Path $scriptPath) {
-    Write-Host "Running: & `$env:code_root_dir/Code2/Wow/tools/my_wow/cd_and_print.ps1 $args" -ForegroundColor Cyan
+    Write-Host "Running: & `$env:code_root_dir/dev/wow/my_wow/cd_and_print.ps1 $args" -ForegroundColor Cyan
     # splat the args
     & $scriptPath @args
 } else {

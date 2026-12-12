@@ -1,6 +1,6 @@
 $codeRootDir = $env:code_root_dir
 
-$dotfilesDir = Join-Path -Path $codeRootDir -ChildPath "Code2/General/dotfiles"
+$dotfilesDir = Join-Path -Path $codeRootDir -ChildPath "dev/x/dotfiles"
 
 # Check if directory exists
 if (-Not (Test-Path -Path $dotfilesDir)) {
