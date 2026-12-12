@@ -16,7 +16,8 @@ Usage: $scriptName [-Diff] [-OutputOnly]
        $scriptName help | --help | -h
 
 Push the current branch to GitHub using a token from the environment
-(GITHUB_TOKEN, or ALT_GITHUB_TOKEN for archornf repos).
+(GITHUB_TOKEN, or ALT_GITHUB_TOKEN for archornf repos). The token is never on
+a command line: a one-off git credential helper reads it from the environment.
 
 Options:
   -Diff (-d)        Regenerate and commit the diff files for repos that have
@@ -202,8 +203,20 @@ if (-not $tokenValue) {
     exit 1
 }
 
-$pushCommandActual  = "git push https://${tokenValue}@github.com/$repoOwner/$repoName $currentBranch"
-$pushCommandDisplay = "git push https://`$env:$($tokenEnvVarName)@github.com/$repoOwner/$repoName $currentBranch"
+# The token stays off the command line: git asks this one-off credential
+# helper for it, and the helper reads it from the environment. A token in the
+# push URL shows up wherever the command line does: in the process list, and in
+# the error record Windows PowerShell 5.1 makes of git's stderr (its progress
+# and "To https://..." lines), which echoes the command it ran. The empty helper
+# first drops the configured ones (Git for Windows' credential manager), so they
+# neither answer with another account's login (a 403) nor store the token.
+# No double quotes in the helper: PowerShell 5.1 drops them from the arguments
+# of a native command.
+$credentialHelper = "!f() { test `$1 = get && echo username=x-access-token && echo password=`$$tokenEnvVarName; }; f"
+$pushUrlNoToken = "https://github.com/$repoOwner/$repoName"
+$pushArgs = @('-c', 'credential.helper=', '-c', "credential.helper=$credentialHelper",
+              'push', $pushUrlNoToken, $currentBranch)
+$pushCommandDisplay = "git -c credential.helper= -c 'credential.helper=$credentialHelper' push $pushUrlNoToken $currentBranch"
 
 # Pushing to a URL instead of to origin doesn't update origin/<branch>, so git
 # would keep saying the branch is ahead. Update it after a successful push,
@@ -223,7 +236,7 @@ if ($OutputOnly) {
     Write-Output $pushCommandDisplay
 } else {
     Write-Host "Executing: $pushCommandDisplay"
-    Invoke-Expression $pushCommandActual
+    & git @pushArgs
     if ($LASTEXITCODE -eq 0) {
         Invoke-Expression $syncCommand
     }
