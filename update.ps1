@@ -116,6 +116,8 @@ if (Test-Path -Path $claudeDir) {
     $claudeSettingsFile = ".\.claude\settings.json"
     $claudeKeybindingsFile = ".\.claude\keybindings.json"
     $claudeHooksDir = ".\.claude\hooks"
+    $claudeMdFile = ".\.claude\CLAUDE.md"
+    $claudeSkillsDir = ".\.claude\skills"
 
     if (Test-Path -Path $claudeSettingsFile) {
         Copy-Item -Path $claudeSettingsFile -Destination $claudeDir -Force
@@ -127,6 +129,23 @@ if (Test-Path -Path $claudeDir) {
 
     if (Test-Path -Path $claudeHooksDir) {
         Copy-Item -Path $claudeHooksDir -Destination $claudeDir -Recurse -Force
+    }
+
+    if (Test-Path -Path $claudeMdFile) {
+        Copy-Item -Path $claudeMdFile -Destination $claudeDir -Force
+    }
+
+    # One dir per skill, merged into ~/.claude/skills: Claude Code's own synced/ and .trash/ there stay
+    if (Test-Path -Path $claudeSkillsDir) {
+        $claudeSkillsDest = Join-Path $claudeDir "skills"
+        New-Item -ItemType Directory -Path $claudeSkillsDest -Force | Out-Null
+        foreach ($skill in Get-ChildItem -Path $claudeSkillsDir -Directory) {
+            $skillDest = Join-Path $claudeSkillsDest $skill.Name
+            if (Test-Path -Path $skillDest) {
+                Remove-Item -Path $skillDest -Recurse -Force
+            }
+            Copy-Item -Path $skill.FullName -Destination $claudeSkillsDest -Recurse -Force
+        }
     }
 
     Write-Host "`nClaude files copied successfully to '$claudeDir'." -ForegroundColor Cyan
