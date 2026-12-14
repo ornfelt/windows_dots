@@ -10,7 +10,8 @@
 #               all          everything (the default without CATEGORY and DIR)
 #               wow          WoW servers, cores and tools
 #               term         terminals (also: terminal)
-#               dots         term + the dotfiles and WindowsPowerShell repos
+#               dots         term + the dotfiles, dots and WindowsPowerShell repos
+#                            (the latter is $env:ps_profile_path, skipped when not set)
 #               other, x     everything that's in none of the categories above
 #   DIR       where to look for repos, up to 4 levels deep
 #   -NoFetch, -n   don't fetch first (offline); the ahead/behind counts are then
@@ -95,7 +96,7 @@ $fetchTimeout = $DefaultFetchTimeout
 if ($env:GIT_CHECK_TIMEOUT) { $fetchTimeout = [int]$env:GIT_CHECK_TIMEOUT }
 $codeRootDir   = if ($env:code_root_dir) { $env:code_root_dir } else { $HOME }
 $myNotesPath   = if ($env:my_notes_path) { $env:my_notes_path } else { Join-Path $HOME 'Documents\my_notes' }
-$psProfilePath = if ($env:ps_profile_path) { $env:ps_profile_path } else { Split-Path $PSScriptRoot -Parent }
+$psProfilePath = $env:ps_profile_path
 
 $TERM_REPOS = @(
     (Join-Path $codeRootDir 'dev\rs\wezterm')
@@ -104,8 +105,10 @@ $TERM_REPOS = @(
 # 'dots' is these plus TERM_REPOS
 $DOTS_REPOS = @(
     (Join-Path $codeRootDir 'dev\x\dotfiles')
-    $psProfilePath
+    (Join-Path $codeRootDir 'dev\x\dots')
 )
+# the WindowsPowerShell repo, only when ps_profile_path is set
+if ($psProfilePath) { $DOTS_REPOS += $psProfilePath }
 $WOW_REPOS = @(
     (Join-Path $codeRootDir 'dev\wow\my_wow')
     (Join-Path $codeRootDir 'dev\rs\azerothcore-wotlk-rs')

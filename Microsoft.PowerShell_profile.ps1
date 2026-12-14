@@ -280,20 +280,20 @@ foreach ($alias in $aliases) {
     Set-Alias -Name $alias -Value "$PSScriptRoot\my_scripts\$scriptName.ps1"
 }
 
-# Tab completion for the categories of git_check_repos.ps1 (also through the
-# .git_check_repos alias), like the zsh _git_check_repos completion on Linux.
+# Tab completion for the categories of git_check.ps1 (also through the
+# .git_check alias), like the zsh _git_check_repos completion on Linux.
 # Directories complete as usual since the script also takes them.
 $GitCheckReposCategories = @(
     @('all',      'everything (the default)'),
     @('wow',      'WoW servers, cores and tools'),
     @('term',     'terminals'),
     @('terminal', 'terminals'),
-    @('dots',     'term + the dotfiles and WindowsPowerShell repos'),
+    @('dots',     'term + the dotfiles, dots and WindowsPowerShell repos'),
     @('other',    'everything in no other category'),
     @('x',        'everything in no other category'),
     @('help',     'show help')
 )
-Register-ArgumentCompleter -CommandName '.git_check_repos', 'git_check_repos.ps1' -ParameterName Targets -ScriptBlock {
+Register-ArgumentCompleter -CommandName '.git_check', 'git_check.ps1' -ParameterName Targets -ScriptBlock {
     param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
     foreach ($category in $GitCheckReposCategories) {
         if ($category[0] -like "$wordToComplete*") {
