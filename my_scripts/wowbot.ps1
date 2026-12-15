@@ -36,7 +36,7 @@ if (-Not (Test-Path -Path $exePath -PathType Leaf)) {
     exit
 }
 
-$settingsPath = Join-Path -Path $base_dir -ChildPath "dev\cs\BloogBot\Bot\bootstrapperSettings.json"
+$settingsPath = Join-Path -Path $base_dir -ChildPath "dev\cs\BloogBot_net9\Bot\bootstrapperSettings.json"
 
 if (-Not (Test-Path -Path $settingsPath -PathType Leaf)) {
     Write-Host "Bloogbot settings file '$settingsPath' does not exist. Have you compiled BloogBot?"
