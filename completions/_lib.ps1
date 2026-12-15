@@ -28,8 +28,19 @@
 #   RequireRoot   $true for an exe with a common name (client, explorer): completed only when
 #                 the project root is found above the typed exe or the cwd, never through
 #                 ProjectDir, so Windows' explorer and other projects' clients keep their Tab
+#   Title         the app's name in help texts (else its first command)
+#   Launchers     the commands that run the app without its exe (_runners.ps1 makes them:
+#                 dotnet run, cargo run, go run, python main.py, a build script). Each is a spec
+#                 of its own (Options, Values, Positional) with Commands, an optional Verb (the
+#                 word after the command: run, build) and Split: '--' (the app's args after a
+#                 --), 'Positional' (after the launcher's positional: go's package, python's
+#                 script) or none (no app args: dotnet build). A launcher completes only inside
+#                 its project (RequireRoot), and one command may launch several projects: the
+#                 root found above the cwd (or a path on the line) picks the project
 #   Options       @{ Short = 'x'; Long = 'device'; Arg = 'device'; Help = '...' } per option;
-#                 Short or Long may be left out, Arg left out for a flag
+#                 Short or Long may be left out, Arg left out for a flag. Name instead of them:
+#                 a literal option ('-shaders', '-tags'); Prefix: the value in the same word
+#                 ('-p:' for dotnet's -p:Name=value); Repeat = $true: offered again once given
 #   Positional    @{ Arg = 'movie'; Max = 1; ExcludedBy = @('m', 'all') } for bare arguments:
 #                 offered until Max are given or an ExcludedBy option (short or long name) is
 #                 on the line
@@ -101,18 +112,12 @@ function Get-CustomCompletionValues {
     return @($source.GetEnumerator() | ForEach-Object { New-CompletionValue $_.Key $_.Value })
 }
 
-# The project root: walk up from the typed exe's dir, then the cwd, to a dir holding every marker;
-# else $env:code_root_dir/ProjectDir
+# The project root: walk up from each start (Get-CustomCompletionStarts) to a dir holding every
+# marker; else $env:code_root_dir/ProjectDir (not with -MarkersOnly)
 function Resolve-CustomCompletionRoot {
-    param($Spec, [string]$ExeText, [string]$Cwd, [switch]$MarkersOnly)
-    $starts = @()
-    if ($ExeText -match '[\\/]') {
-        $exePath = if ([IO.Path]::IsPathRooted($ExeText)) { $ExeText } else { Join-Path $Cwd $ExeText }
-        $starts += Split-Path -Parent $exePath
-    }
-    $starts += $Cwd
+    param($Spec, [string[]]$Starts, [switch]$MarkersOnly)
     if ($Spec.ProjectMarker) {
-        foreach ($start in $starts) {
+        foreach ($start in $Starts) {
             $dir = $start
             while ($dir) {
                 $hasAll = $true
@@ -133,30 +138,55 @@ function Resolve-CustomCompletionRoot {
     return $null
 }
 
-function Register-CustomCompletion {
-    param([Parameter(Mandatory)][hashtable]$Spec)
-    # getopt's short options are case sensitive, so these lookups are ordinal
+# The lookups of a spec (an app's or a launcher's): its options by short, long and literal name.
+# getopt's short options are case sensitive, so these lookups are ordinal
+function Initialize-CustomCompletionSpec {
+    param([hashtable]$Spec)
     $byShort = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
     $byLong = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
+    $byName = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
     foreach ($option in $Spec.Options) {
         if ($option.Short) { $byShort[$option.Short] = $option }
         if ($option.Long) { $byLong[$option.Long] = $option }
+        if ($option.Name) { $byName[$option.Name] = $option }
     }
     $Spec.ByShort = $byShort
     $Spec.ByLong = $byLong
+    $Spec.ByName = $byName
     if (-not $Spec.Values) { $Spec.Values = @{} }
-    foreach ($command in $Spec.Commands) {
-        $global:CustomCompletionSpecs[$command] = $Spec
-        Register-ArgumentCompleter -Native -CommandName $command -ScriptBlock {
-            param($wordToComplete, $commandAst, $cursorPosition)
-            Invoke-CustomCompletion $wordToComplete $commandAst $cursorPosition
+}
+
+function Register-CustomCompletion {
+    param([Parameter(Mandatory)][hashtable]$Spec)
+    Initialize-CustomCompletionSpec $Spec
+    $entries = @()
+    foreach ($command in $Spec.Commands) { $entries += @{ Command = $command; Spec = $Spec; Launcher = $null } }
+    foreach ($launcher in $Spec.Launchers) {
+        Initialize-CustomCompletionSpec $launcher
+        foreach ($command in $launcher.Commands) { $entries += @{ Command = $command; Spec = $Spec; Launcher = $launcher } }
+    }
+    foreach ($entry in $entries) {
+        # one command, several projects (dotnet, cargo, build, ...): the root found decides
+        if (-not $global:CustomCompletionSpecs[$entry.Command]) {
+            $global:CustomCompletionSpecs[$entry.Command] = New-Object System.Collections.ArrayList
+            Register-ArgumentCompleter -Native -CommandName $entry.Command -ScriptBlock {
+                param($wordToComplete, $commandAst, $cursorPosition)
+                Invoke-CustomCompletion $wordToComplete $commandAst $cursorPosition
+            }
         }
+        [void]$global:CustomCompletionSpecs[$entry.Command].Add($entry)
     }
 }
 
-# The option a word names: -x, --long or --long=value (HasValue: the value is in the word)
+# The option a word names: a literal Name, -x, --long or --long=value (HasValue: the value is in the word)
 function Find-CustomCompletionOption {
     param($Spec, [string]$Word)
+    if ($Spec.ByName[$Word]) {
+        return @{ Option = $Spec.ByName[$Word]; HasValue = $false }
+    }
+    foreach ($option in $Spec.Options) {
+        if ($option.Prefix -and $Word.StartsWith($option.Prefix)) { return @{ Option = $option; HasValue = $true } }
+    }
     if ($Word -match '^--([^=]+)(=.*)?$') {
         return @{ Option = $Spec.ByLong[$Matches[1]]; HasValue = [bool]$Matches[2] }
     }
@@ -168,30 +198,57 @@ function Find-CustomCompletionOption {
 
 function Test-CustomCompletionOptionUsed {
     param([string[]]$Words, $Option)
+    if ($Option.Repeat) { return $false }
     foreach ($word in $Words) {
+        if ($Option.Name -and $word -ceq $Option.Name) { return $true }
+        if ($Option.Prefix -and $word.StartsWith($Option.Prefix)) { return $true }
         if ($Option.Short -and $word -ceq "-$($Option.Short)") { return $true }
         if ($Option.Long -and ($word -ceq "--$($Option.Long)" -or $word -clike "--$($Option.Long)=*")) { return $true }
     }
     return $false
 }
 
-# The options not on the line yet that match the word: --long, and -x unless the word starts with --
+# The options not on the line yet that match the word: literal names and --long, and -x unless the
+# word starts with --
 function Get-CustomCompletionOptions {
     param($Spec, [string[]]$Words, [string]$Word)
     foreach ($option in $Spec.Options) {
         if (Test-CustomCompletionOptionUsed $Words $option) { continue }
         $names = @()
+        if ($option.Name) { $names += $option.Name }
         if ($option.Short) { $names += "-$($option.Short)" }
         if ($option.Long) { $names += "--$($option.Long)" }
         $usage = $names -join ', '
         if ($option.Arg) { $usage += " <$($option.Arg)>" }
         $help = "$usage  $($option.Help)"
+        if ($option.Name -and $option.Name -clike "$Word*") {
+            New-CompletionValue $option.Name $help
+        }
+        if ($option.Prefix -and $option.Prefix -clike "$Word*") {
+            New-CompletionValue $option.Prefix "$($option.Prefix)<$($option.Arg)>  $($option.Help)"
+        }
         if ($option.Long -and "--$($option.Long)" -like "$Word*") {
             New-CompletionValue "--$($option.Long)" $help
         }
         if ($option.Short -and -not $Word.StartsWith('--') -and "-$($option.Short)" -clike "$Word*") {
             New-CompletionValue "-$($option.Short)" $help
         }
+    }
+}
+
+# The bare words of a spec's words (option values skipped), in order
+function Get-CustomCompletionBareWords {
+    param($Spec, [string[]]$Words)
+    $skipNext = $false
+    for ($i = 0; $i -lt $Words.Count; $i++) {
+        if ($skipNext) { $skipNext = $false; continue }
+        $found = Find-CustomCompletionOption $Spec $Words[$i]
+        if ($found) {
+            $skipNext = [bool]($found.Option -and $found.Option.Arg -and -not $found.HasValue)
+            continue
+        }
+        if ($Words[$i].StartsWith('-') -and $Words[$i] -ne '-') { continue }   # an option it does not know
+        $i
     }
 }
 
@@ -203,19 +260,76 @@ function Test-CustomCompletionPositionalOpen {
         $option = if ($Spec.ByShort[$name]) { $Spec.ByShort[$name] } else { $Spec.ByLong[$name] }
         if ($option -and (Test-CustomCompletionOptionUsed $Words $option)) { return $false }
     }
-    $bare = 0
-    $skipNext = $false
-    foreach ($word in $Words) {
-        if ($skipNext) { $skipNext = $false; continue }
-        $found = Find-CustomCompletionOption $Spec $word
-        if ($found) {
-            $skipNext = [bool]($found.Option -and $found.Option.Arg -and -not $found.HasValue)
-            continue
-        }
-        $bare++
-    }
+    $bare = @(Get-CustomCompletionBareWords $Spec $Words).Count
     $max = if ($positional.Max) { $positional.Max } else { [int]::MaxValue }
     return $bare -lt $max
+}
+
+# One spec's values for the word: @{ Values; Prefix }, $null for the plain file completion.
+# $Extra: values offered with the options (a launcher's --)
+function Get-CustomCompletionSpecValues {
+    param($Spec, [string[]]$Words, [string]$Word, $Ctx, $Extra)
+    $ctx.Words = $Words
+    $ctx.Word = $Word
+    $ctx.Spec = $Spec
+    # what the word is: an option's value (after -x / --long, or in --long=...), an option or a bare argument
+    $argName = $null
+    $prefix = ''
+    $previous = if ($Words.Count) { Find-CustomCompletionOption $Spec $Words[-1] } else { $null }
+    if ($previous -and $previous.Option -and $previous.Option.Arg -and -not $previous.HasValue) {
+        $argName = $previous.Option.Arg
+    } elseif ($Word -match '^(--([^=]+)=)(.*)$' -and $Spec.ByLong[$Matches[2]] -and $Spec.ByLong[$Matches[2]].Arg) {
+        $argName = $Spec.ByLong[$Matches[2]].Arg
+        $prefix = $Matches[1]
+        $Word = $Matches[3]
+        $ctx.Word = $Word
+    } elseif (($prefixOption = @($Spec.Options | Where-Object { $_.Prefix -and $Word.StartsWith($_.Prefix) })[0])) {
+        $argName = $prefixOption.Arg
+        $prefix = $prefixOption.Prefix
+        $Word = $Word.Substring($prefix.Length)
+        $ctx.Word = $Word
+    } elseif (-not $Word.StartsWith('-') -and $Spec.Positional -and (Test-CustomCompletionPositionalOpen $Spec $Words)) {
+        $argName = $Spec.Positional.Arg
+    }
+
+    if ($argName) {
+        if (Test-CustomCompletionFileKind $Spec $argName) { return $null }
+        $values = @(Get-CustomCompletionValues $Spec $argName $Ctx | Where-Object { $_.Value -like "$Word*" })
+    } else {
+        $values = @(Get-CustomCompletionOptions $Spec $Words $Word)
+        if ($Extra) { $values += @($Extra | Where-Object { $_.Value -like "$Word*" }) }
+    }
+    return @{ Values = $values; Prefix = $prefix }
+}
+
+# Where a project root is looked for: the typed exe's dir, the words that are paths (a launcher's
+# script, --project, ...), then the cwd
+function Get-CustomCompletionStarts {
+    param([string]$ExeText, [string[]]$Words, [string]$Cwd)
+    foreach ($text in @($ExeText) + $Words) {
+        if ($text -notmatch '[\\/]' -or $text -match '^-') { continue }
+        $path = if ([IO.Path]::IsPathRooted($text)) { $text } else { Join-Path $Cwd $text }
+        if (Test-Path -LiteralPath $path -PathType Container) { $path } else { Split-Path -Parent $path }
+    }
+    $Cwd
+}
+
+# The entry of a command for this line: the first whose project root is found above a start
+# (launchers and RequireRoot specs need that), else the first that falls back to its ProjectDir.
+# @{ Entry; Root } or $null
+function Find-CustomCompletionEntry {
+    param($Entries, [string]$ExeText, [string[]]$Words, [string]$Cwd)
+    $starts = @(Get-CustomCompletionStarts $ExeText $Words $Cwd)
+    foreach ($markersOnly in @($true, $false)) {
+        foreach ($entry in $Entries) {
+            $launcher = $entry.Launcher
+            if ($launcher -and $launcher.Verb -and -not ($Words.Count -and $Words[0] -ceq $launcher.Verb)) { continue }
+            if (-not $markersOnly -and ($launcher -or $entry.Spec.RequireRoot)) { continue }
+            $root = Resolve-CustomCompletionRoot $entry.Spec $starts -MarkersOnly:$markersOnly
+            if ($root) { return @{ Entry = $entry; Root = $root } }
+        }
+    }
+    return $null
 }
 
 # The custom completion of one command's text, from its exe up to the cursor: @{ Word; Results }
@@ -228,9 +342,9 @@ function Get-CustomCompletionMatches {
     $parts = @([regex]::Matches($CommandText, '"[^"]*"?|''[^'']*''?|\S+') | ForEach-Object { $_.Value })
     if (-not $parts.Count) { return $null }
     $exeText = $parts[0].Trim('"', "'")
-    $spec = $global:CustomCompletionSpecs[[IO.Path]::GetFileNameWithoutExtension($exeText)]
-    if (-not $spec) { $spec = $global:CustomCompletionSpecs[[IO.Path]::GetFileName($exeText)] }
-    if (-not $spec -or -not ($global:CustomCompletionAuto -or $global:CustomCompletionForce)) { return $null }
+    $entries = $global:CustomCompletionSpecs[[IO.Path]::GetFileNameWithoutExtension($exeText)]
+    if (-not $entries) { $entries = $global:CustomCompletionSpecs[[IO.Path]::GetFileName($exeText)] }
+    if (-not $entries -or -not ($global:CustomCompletionAuto -or $global:CustomCompletionForce)) { return $null }
     if ($parts.Count -eq 1 -and $CommandText -notmatch '\s$') { return $null }   # still on the exe
 
     $wordToComplete = ''
@@ -247,40 +361,41 @@ function Get-CustomCompletionMatches {
         $word = $Matches[2].TrimEnd($quote)
     }
     $cwd = (Get-Location).ProviderPath
-    $root = Resolve-CustomCompletionRoot $spec $exeText $cwd -MarkersOnly:([bool]$spec.RequireRoot)
-    if ($spec.RequireRoot -and -not $root) { return $null }   # a common exe name outside its project
-    $ctx = @{
-        Root  = $root
-        Cwd   = $cwd
-        Word  = $word
-        Words = $words
-        Spec  = $spec
-    }
+    $found = Find-CustomCompletionEntry $entries $exeText $words $cwd
+    if (-not $found) { return $null }   # a common name outside its project, a launcher's other verb
+    $spec = $found.Entry.Spec
+    $launcher = $found.Entry.Launcher
+    $ctx = @{ Root = $found.Root; Cwd = $cwd; Word = $word; Words = $words; Spec = $spec }
 
-    # what the word is: an option's value (after -x / --long, or in --long=...), an option or a bare argument
-    $argName = $null
-    $prefix = ''
-    $previous = if ($words.Count) { Find-CustomCompletionOption $spec $words[-1] } else { $null }
-    if ($previous -and $previous.Option -and $previous.Option.Arg -and -not $previous.HasValue) {
-        $argName = $previous.Option.Arg
-    } elseif ($word -match '^(--([^=]+)=)(.*)$' -and $spec.ByLong[$Matches[2]] -and $spec.ByLong[$Matches[2]].Arg) {
-        $argName = $spec.ByLong[$Matches[2]].Arg
-        $prefix = $Matches[1]
-        $word = $Matches[3]
-        $ctx.Word = $word
-    } elseif (-not $word.StartsWith('-') -and $spec.Positional -and (Test-CustomCompletionPositionalOpen $spec $words)) {
-        $argName = $spec.Positional.Arg
-    }
-
-    if ($argName) {
-        if (Test-CustomCompletionFileKind $spec $argName) { return $null }
-        $values = @(Get-CustomCompletionValues $spec $argName $ctx | Where-Object { $_.Value -like "$word*" })
+    if ($launcher) {
+        # the launcher's own words, then the app's: after a -- or after the launcher's positional
+        # (go run's package, python's script); a launcher without a Split takes no app words
+        $launcherWords = @($words | Select-Object -Skip $(if ($launcher.Verb) { 1 } else { 0 }))
+        $split = -1
+        if ($launcher.Split -eq '--') {
+            $split = [array]::IndexOf($launcherWords, '--')
+        } elseif ($launcher.Split -eq 'Positional') {
+            $bare = @(Get-CustomCompletionBareWords $launcher $launcherWords)
+            if ($bare.Count) { $split = $bare[0] }
+        }
+        if ($split -ge 0) {
+            $appWords = @($launcherWords | Select-Object -Skip ($split + 1))
+            $result = Get-CustomCompletionSpecValues $spec $appWords $word $ctx
+        } else {
+            $extra = @()
+            if ($launcher.Split -eq '--') {
+                $appName = if ($spec.Title) { $spec.Title } elseif ($spec.Commands) { $spec.Commands[0] } else { 'the app' }
+                $extra += New-CompletionValue '--' "then $appName's own args"
+            }
+            $result = Get-CustomCompletionSpecValues $launcher $launcherWords $word $ctx $extra
+        }
     } else {
-        $values = @(Get-CustomCompletionOptions $spec $words $word)
+        $result = Get-CustomCompletionSpecValues $spec $words $word $ctx
     }
+    if (-not $result) { return $null }
 
-    $results = foreach ($value in $values) {
-        $text = "$prefix$($value.Value)"
+    $results = foreach ($value in $result.Values) {
+        $text = "$($result.Prefix)$($value.Value)"
         if ($quote) {
             $text = "$quote$text$quote"
         } elseif ($text -match $CustomCompletionQuoteChars) {
