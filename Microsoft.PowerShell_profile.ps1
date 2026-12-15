@@ -305,6 +305,17 @@ Register-ArgumentCompleter -CommandName '.git_check', 'git_check.ps1' -Parameter
     }
 }
 
+# Custom tab completions per project / exe: every completions\*.ps1 (completions\_lib.ps1
+# describes the shape; a new file there is loaded by the next shell). $CustomCompletionAuto off:
+# Tab completes files as usual and only the key ($CustomCompletionKey) uses them. The key is
+# always on. $CustomCompletionTabMenu off: Tab cycles their values in place instead of a list
+$CustomCompletionAuto = $true
+$CustomCompletionTabMenu = $true
+$CustomCompletionKey = 'Alt+s'
+if (Test-Path -LiteralPath "$PSScriptRoot\completions\_lib.ps1") {
+    . "$PSScriptRoot\completions\_lib.ps1"
+}
+
 # wez, wec, rim and keepawake build their paths from $env:code_root_dir
 if (-not $env:code_root_dir) {
     Write-ProfileSetupHint "env var code_root_dir is not set - wez, wec and rim are disabled and keepawake will not work. Set it with: setx code_root_dir <dir holding dev> (then restart the shell)"
