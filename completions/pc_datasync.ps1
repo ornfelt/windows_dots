@@ -191,7 +191,10 @@ Register-CustomCompletion @{
     Subcommands       = [ordered]@{
         status = @{
             Help       = 'every item at every location known, grouped and compared (the default)'
-            Options    = @($pcDatasyncItemOption)
+            Options    = @(
+                $pcDatasyncItemOption
+                @{ Long = 'json'; Help = 'the status as json (what /datasync/status answers the app)' }
+            )
             Positional = @{ Arg = 'item' }
         }
         scan   = @{
@@ -229,6 +232,7 @@ Register-CustomCompletion @{
                 @{ Long = 'by-dir'; Help = 'counts per top-level dir' }
                 @{ Long = 'all'; Help = 'every file, and whole content diffs' }
                 @{ Short = 'U'; Long = 'context'; Arg = 'lines'; Help = '--content: lines of context' }
+                @{ Long = 'json'; Help = 'the comparisons as json, -n files per kind (what /datasync/diff answers the app)' }
             )
             Positional = @{ Arg = 'diffarg'; Max = 3 }
             Values     = @{
