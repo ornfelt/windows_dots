@@ -8,6 +8,7 @@
 #                          Cargo.toml's [features] (comma separated) and [profile.*]
 #   New-GoLaunchers        go run [-tags ..] . <app args>, go build: the //go:build tags
 #   New-PythonLauncher -Script main.py   python main.py <app args> (python, python3, py)
+#   New-PythonLauncher -Script foo.py -Named   only python ...foo.py <app args>: one script of a dir
 #   New-ScriptLauncher -Commands build -Options ...   a build script that runs the app after --
 #
 #   Register-CustomCompletion @{ ...; Launchers = @(New-DotnetLaunchers) }
@@ -225,8 +226,15 @@ function New-GoLaunchers {
 
 # --- python --------------------------------------------------------------------------------------
 
+# -Named: only a line that runs a script of that name (one of several scripts in a dir, run from
+# anywhere): python's own completion stays for the script word and every other script
 function New-PythonLauncher {
-    param([string]$Script = 'main.py')
+    param([string]$Script = 'main.py', [switch]$Named)
+    if ($Named) {
+        $launcher = New-PythonLauncher -Script $Script
+        $launcher.Script = $Script
+        return $launcher
+    }
     $scriptValues = {
         param($ctx)
         if (-not $ctx.Root) { return }

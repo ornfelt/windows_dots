@@ -38,7 +38,11 @@
 #                 project's own script (a build.ps1 under the root, not a my_scripts one of the
 #                 same name). A launcher completes only inside
 #                 its project (RequireRoot), and one command may launch several projects: the
-#                 root found above the cwd (or a path on the line) picks the project
+#                 root found above the cwd (or a path on the line) picks the project.
+#                 Script = 'foo.py': only a line whose positional is a script of that name
+#                 (python foo.py, python $env:x\foo.py), and only once it is given, so the other
+#                 scripts of its dir keep their completion; the root is then $null when no
+#                 marker is found (the helpers fall back on their own)
 #   Options       @{ Short = 'x'; Long = 'device'; Arg = 'device'; Help = '...' } per option;
 #                 Short or Long may be left out, Arg left out for a flag. Name instead of them:
 #                 a literal option ('-shaders', '-tags'); Prefix: the value in the same word
@@ -54,6 +58,14 @@
 #                 $ctx holds Root (the project root, $null if none), Cwd, Word (the word being
 #                 completed, without a --long= prefix or an opening quote), Words (the
 #                 arguments before it) and Spec.
+#   Subcommands   [ordered]@{ name = @{ Help = '...'; Options = @(..); Positional = @{..};
+#                 Values = @{..} }; ... } for an app with subcommands (argparse's subparsers):
+#                 the first bare word picks one (the names offered with their Help); the words
+#                 after it complete with the spec's Options (shared by every subcommand) plus
+#                 its own, its Positional, and the spec's Values plus its own. $ctx.Words are
+#                 then the subcommand's words (its name left out), $ctx.Spec its spec
+#   DefaultSubcommand  the subcommand a line without one is: its options before a subcommand
+#                 is given, its positional values when the first word names no subcommand
 #
 # Short options are case sensitive (-w and -W are different options), as getopt has them.
 #
@@ -161,6 +173,24 @@ function Initialize-CustomCompletionSpec {
 function Register-CustomCompletion {
     param([Parameter(Mandatory)][hashtable]$Spec)
     Initialize-CustomCompletionSpec $Spec
+    if ($Spec.Subcommands) {
+        # each subcommand as a spec of its own: the shared options and values plus its own
+        $Spec.SubSpecs = [ordered]@{}
+        foreach ($name in $Spec.Subcommands.Keys) {
+            $sub = $Spec.Subcommands[$name]
+            $values = @{}
+            foreach ($key in $Spec.Values.Keys) { $values[$key] = $Spec.Values[$key] }
+            if ($sub.Values) { foreach ($key in $sub.Values.Keys) { $values[$key] = $sub.Values[$key] } }
+            $subSpec = @{
+                Options    = @(@($Spec.Options) + @($sub.Options) | Where-Object { $_ })
+                Positional = $sub.Positional
+                Values     = $values
+                Help       = $sub.Help
+            }
+            Initialize-CustomCompletionSpec $subSpec
+            $Spec.SubSpecs[$name] = $subSpec
+        }
+    }
     $entries = @()
     foreach ($command in $Spec.Commands) { $entries += @{ Command = $command; Spec = $Spec; Launcher = $null } }
     foreach ($launcher in $Spec.Launchers) {
@@ -304,12 +334,49 @@ function Get-CustomCompletionSpecValues {
     return @{ Values = $values; Prefix = $prefix }
 }
 
+# The app's values for the word: a subcommand's (Subcommands: the first bare word picks it; none yet:
+# the subcommand names, the default subcommand's options), else the spec's own
+function Get-CustomCompletionAppValues {
+    param($Spec, [string[]]$Words, [string]$Word, $Ctx)
+    if (-not $Spec.SubSpecs) { return Get-CustomCompletionSpecValues $Spec $Words $Word $Ctx }
+    $default = if ($Spec.DefaultSubcommand) { $Spec.SubSpecs[$Spec.DefaultSubcommand] } else { $null }
+    $bare = @(Get-CustomCompletionBareWords $Spec $Words)
+    if ($bare.Count) {
+        $sub = $Spec.SubSpecs[$Words[$bare[0]]]
+        if ($sub) {
+            $rest = @(for ($i = 0; $i -lt $Words.Count; $i++) { if ($i -ne $bare[0]) { $Words[$i] } })
+            return Get-CustomCompletionSpecValues $sub $rest $Word $Ctx
+        }
+        if ($default) { return Get-CustomCompletionSpecValues $default $Words $Word $Ctx }
+        return @{ Values = @(); Prefix = '' }
+    }
+    # no subcommand yet: an option or its value (the default subcommand's), else the subcommand names
+    $optionSpec = if ($default) { $default } else { $Spec }
+    $previous = if ($Words.Count) { Find-CustomCompletionOption $optionSpec $Words[-1] } else { $null }
+    $wantsValue = $previous -and $previous.Option -and $previous.Option.Arg -and -not $previous.HasValue
+    if ($Word.StartsWith('-') -or $wantsValue) { return Get-CustomCompletionSpecValues $optionSpec $Words $Word $Ctx }
+    $values = @($Spec.SubSpecs.GetEnumerator() | Where-Object { $_.Key -like "$Word*" } |
+        ForEach-Object { New-CompletionValue $_.Key $_.Value.Help })
+    if (-not $values.Count -and $default) { return Get-CustomCompletionSpecValues $default $Words $Word $Ctx }
+    return @{ Values = $values; Prefix = '' }
+}
+
+# A path word with $env:NAME / ${env:NAME} and a leading ~ expanded, as the shell will run it
+function Expand-CustomCompletionPath {
+    param([string]$Text)
+    $Text = [regex]::Replace($Text, '\$\{?env:(\w+)\}?', { param($m) [Environment]::GetEnvironmentVariable($m.Groups[1].Value) })
+    if ($Text -match '^~(?=[\\/]|$)') { $Text = $HOME + $Text.Substring(1) }
+    $Text
+}
+
 # Where a project root is looked for: the typed exe's dir, the words that are paths (a launcher's
 # script, --project, ...), then the cwd
 function Get-CustomCompletionStarts {
     param([string]$ExeText, [string[]]$Words, [string]$Cwd)
     foreach ($text in @($ExeText) + $Words) {
         if ($text -notmatch '[\\/]' -or $text -match '^-') { continue }
+        $text = Expand-CustomCompletionPath $text
+        if (-not $text) { continue }
         $path = if ([IO.Path]::IsPathRooted($text)) { $text } else { Join-Path $Cwd $text }
         if (Test-Path -LiteralPath $path -PathType Container) { $path } else { Split-Path -Parent $path }
     }
@@ -334,6 +401,14 @@ function Find-CustomCompletionEntry {
         foreach ($entry in $Entries) {
             $launcher = $entry.Launcher
             if ($launcher -and $launcher.Verb -and -not ($Words.Count -and $Words[0] -ceq $launcher.Verb)) { continue }
+            if ($launcher -and $launcher.Script) {
+                # only a line that runs that script (the name decides; the root when a marker is found)
+                if (-not $markersOnly) { continue }
+                $launcherWords = @($Words | Select-Object -Skip $(if ($launcher.Verb) { 1 } else { 0 }))
+                $bare = @(Get-CustomCompletionBareWords $launcher $launcherWords)
+                if (-not $bare.Count -or ($launcherWords[$bare[0]] -split '[\\/]')[-1] -ne $launcher.Script) { continue }
+                return @{ Entry = $entry; Root = (Resolve-CustomCompletionRoot $entry.Spec $starts -MarkersOnly) }
+            }
             if (-not $markersOnly -and ($launcher -or $entry.Spec.RequireRoot)) { continue }
             $root = Resolve-CustomCompletionRoot $entry.Spec $starts -MarkersOnly:$markersOnly
             if ($root -and $launcher -and $launcher.ExeInRoot) {
@@ -402,7 +477,7 @@ function Get-CustomCompletionMatches {
         }
         if ($split -ge 0) {
             $appWords = @($launcherWords | Select-Object -Skip ($split + 1))
-            $result = Get-CustomCompletionSpecValues $spec $appWords $word $ctx
+            $result = Get-CustomCompletionAppValues $spec $appWords $word $ctx
         } else {
             $extra = @()
             if ($launcher.Split -eq '--') {
@@ -412,7 +487,7 @@ function Get-CustomCompletionMatches {
             $result = Get-CustomCompletionSpecValues $launcher $launcherWords $word $ctx $extra
         }
     } else {
-        $result = Get-CustomCompletionSpecValues $spec $words $word $ctx
+        $result = Get-CustomCompletionAppValues $spec $words $word $ctx
     }
     if (-not $result) { return $null }
 
