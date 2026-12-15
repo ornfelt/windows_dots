@@ -25,6 +25,9 @@
 #   ProjectMarker paths that all exist in the project root; the root is searched by walking up
 #                 from the typed exe's dir, then from the cwd (any clone / build dir works,
 #                 no exact path is checked)
+#   RequireRoot   $true for an exe with a common name (client, explorer): completed only when
+#                 the project root is found above the typed exe or the cwd, never through
+#                 ProjectDir, so Windows' explorer and other projects' clients keep their Tab
 #   Options       @{ Short = 'x'; Long = 'device'; Arg = 'device'; Help = '...' } per option;
 #                 Short or Long may be left out, Arg left out for a flag
 #   Positional    @{ Arg = 'movie'; Max = 1; ExcludedBy = @('m', 'all') } for bare arguments:
@@ -40,6 +43,10 @@
 #                 arguments before it) and Spec.
 #
 # Short options are case sensitive (-w and -W are different options), as getopt has them.
+#
+# Shared parts for several completion files (as _gfx.ps1: gfx's devices, windows and options)
+# go in other _*.ps1 files: they are loaded first, before the completion files.
+# Get-CustomCompletionCached keeps a helper's values until the files they come from change.
 
 $global:CustomCompletionSpecs = @{}
 $global:CustomCompletionCache = @{}
@@ -57,6 +64,21 @@ $CustomCompletionQuoteChars = '[\s''"`;,|&(){}@$#<>]'
 function New-CompletionValue {
     param([string]$Value, [string]$Help)
     [pscustomobject]@{ Value = $Value; Help = $Help }
+}
+
+# A helper's values, kept until one of the paths (files or dirs) changes: $Script runs again then.
+# A dir's time changes when an entry is added or removed, a file's when it is written
+function Get-CustomCompletionCached {
+    param([string]$Key, [string[]]$Paths, [scriptblock]$Script)
+    $stamp = ($Paths | ForEach-Object {
+        if (Test-Path -LiteralPath $_) { (Get-Item -LiteralPath $_).LastWriteTimeUtc.Ticks } else { 0 }
+    }) -join ','
+    $cached = $global:CustomCompletionCache[$Key]
+    if (-not $cached -or $cached.Stamp -ne $stamp) {
+        $cached = @{ Stamp = $stamp; Values = @(& $Script) }
+        $global:CustomCompletionCache[$Key] = $cached
+    }
+    $cached.Values
 }
 
 # Whether an arg's values come from the plain file completion
@@ -82,7 +104,7 @@ function Get-CustomCompletionValues {
 # The project root: walk up from the typed exe's dir, then the cwd, to a dir holding every marker;
 # else $env:code_root_dir/ProjectDir
 function Resolve-CustomCompletionRoot {
-    param($Spec, [string]$ExeText, [string]$Cwd)
+    param($Spec, [string]$ExeText, [string]$Cwd, [switch]$MarkersOnly)
     $starts = @()
     if ($ExeText -match '[\\/]') {
         $exePath = if ([IO.Path]::IsPathRooted($ExeText)) { $ExeText } else { Join-Path $Cwd $ExeText }
@@ -104,7 +126,7 @@ function Resolve-CustomCompletionRoot {
             }
         }
     }
-    if ($env:code_root_dir -and $Spec.ProjectDir) {
+    if (-not $MarkersOnly -and $env:code_root_dir -and $Spec.ProjectDir) {
         $fallback = Join-Path $env:code_root_dir $Spec.ProjectDir
         if (Test-Path -LiteralPath $fallback) { return [IO.Path]::GetFullPath($fallback) }
     }
@@ -225,8 +247,10 @@ function Get-CustomCompletionMatches {
         $word = $Matches[2].TrimEnd($quote)
     }
     $cwd = (Get-Location).ProviderPath
+    $root = Resolve-CustomCompletionRoot $spec $exeText $cwd -MarkersOnly:([bool]$spec.RequireRoot)
+    if ($spec.RequireRoot -and -not $root) { return $null }   # a common exe name outside its project
     $ctx = @{
-        Root  = Resolve-CustomCompletionRoot $spec $exeText $cwd
+        Root  = $root
         Cwd   = $cwd
         Word  = $word
         Words = $words
@@ -378,8 +402,12 @@ Set-PSReadLineKeyHandler -Chord $CustomCompletionKey -BriefDescription 'CustomCo
         finally { $global:CustomCompletionForce = $false }
     }
 
-foreach ($completionFile in Get-ChildItem -Path $PSScriptRoot -Filter '*.ps1' -File | Where-Object { $_.Name -notlike '_*' }) {
+# the shared parts (_*.ps1 but this file) first, then the completion files
+$completionFiles = @(Get-ChildItem -Path $PSScriptRoot -Filter '*.ps1' -File | Sort-Object Name)
+$completionFiles = @($completionFiles | Where-Object { $_.Name -like '_*' -and $_.Name -ne '_lib.ps1' }) +
+    @($completionFiles | Where-Object { $_.Name -notlike '_*' })
+foreach ($completionFile in $completionFiles) {
     try { . $completionFile.FullName }
     catch { Write-Warning "completions: $($completionFile.Name) failed to load: $_" }
 }
-Remove-Variable completionFile -ErrorAction SilentlyContinue
+Remove-Variable completionFile, completionFiles -ErrorAction SilentlyContinue

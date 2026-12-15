@@ -6,25 +6,7 @@
 #   ./wow_cinema.exe -x <Tab>           the devices this OS has (d3d11 / d3d12 on Windows only)
 #   wow_cinema --post "-grain,-<Tab>    the post passes, comma separated
 
-# Only what this OS has: no d3d / win32 on Linux, no x11 on Windows (pwsh on Linux included)
-$wowCinemaOnLinux = [bool](Get-Variable IsLinux -ValueOnly -ErrorAction SilentlyContinue)
-
-$wowCinemaDevices = [ordered]@{
-    gl4   = 'OpenGL 4'
-    gl3   = 'OpenGL 3'
-    gles3 = 'OpenGL ES 3'
-    vk    = 'Vulkan'
-}
-$wowCinemaWindows = [ordered]@{}
-if ($wowCinemaOnLinux) {
-    $wowCinemaWindows['x11'] = 'X11'
-} else {
-    $wowCinemaDevices['d3d11'] = 'Direct3D 11'
-    $wowCinemaDevices['d3d12'] = 'Direct3D 12'
-    $wowCinemaWindows['win32'] = 'Win32'
-}
-$wowCinemaWindows['glfw'] = 'GLFW'
-$wowCinemaWindows['sdl'] = 'SDL'
+# -x, -w, -r, -W and --no-vsync (and their values: only what gfx builds on this OS) come from _gfx.ps1
 
 # --post's passes (post/post_params.c) and --gx-opt's render options (wow's client/gx/gx_opt.c)
 $wowCinemaPostPasses = @(
@@ -100,15 +82,13 @@ Register-CustomCompletion @{
         @{              Long = 'trace';       Arg = 'file';       Help = 'every played frame''s cast into a text file' }
         @{ Short = 'q'; Long = 'quality';     Arg = 'quality';    Help = 'low, medium, high (default), ultra' }
         @{              Long = 'post';        Arg = 'passes';     Help = 'the post passes: all (default), none, +name / -name, comma separated' }
-        @{ Short = 'x'; Long = 'device';      Arg = 'device';     Help = 'the gfx device (wow''s default per OS)' }
+        Get-GfxOptions device
         @{              Long = 'gx-opt';      Arg = 'spec';       Help = 'wow''s render options on / off: +name / -name, comma separated' }
-        @{ Short = 'w'; Long = 'window';      Arg = 'window';     Help = 'the window backend (wow''s default per OS)' }
-        @{ Short = 'r'; Long = 'resolution';  Arg = 'WxH';        Help = 'the window size (default 1920x1080)' }
-        @{ Short = 'W'; Long = 'windowed';                        Help = 'a window instead of borderless fullscreen' }
+        Get-GfxOptions window, resolution, windowed
         @{ Short = 'p'; Long = 'path';        Arg = 'dir';        Help = 'the TBC game install (default: WOW_DATA, else wow''s per OS)' }
         @{ Short = 'f'; Long = 'fps';         Arg = 'rate';       Help = 'a fixed step rate, one step a frame (default: the display''s rate)' }
         @{ Short = 'R'; Long = 'realtime';                        Help = 'real elapsed time instead of the fixed step (a preview)' }
-        @{              Long = 'no-vsync';                        Help = 'no vsync (with -b: the frame cost, not the display''s rate)' }
+        Get-GfxOptions no-vsync
         @{ Short = 'C'; Long = 'capture';     Arg = 'times';      Help = 'step to each screen time and save a PNG: "1,2.5" or "from:to:step"' }
         @{              Long = 'out';         Arg = 'capture-dir'; Help = 'the capture dir (default captures/<movie id>)' }
         @{ Short = 'b'; Long = 'benchmark';                       Help = 'play once, print min / avg / 1% low fps per shot' }
@@ -118,14 +98,10 @@ Register-CustomCompletion @{
         @{              Long = 'seeds';                           Help = 'print every random event''s effective seed and exit' }
         @{ Short = 'h'; Long = 'help';                            Help = 'the help' }
     )
-    Values        = @{
+    Values        = (Get-GfxValues) + @{
         movie         = $wowCinemaMovies
-        device        = $wowCinemaDevices
-        window        = $wowCinemaWindows
         quality       = [ordered]@{ low = 'low'; medium = 'medium'; high = 'high (the default)'; ultra = 'ultra' }
-        WxH           = [ordered]@{
-            '1920x1080' = 'the default'; '2560x1440' = '1440p'; '3840x2160' = '4k'; '1280x720' = '720p'; '960x540' = 'quarter 1080p'
-        }
+
         seconds       = [ordered]@{ '0' = 'the start'; '10' = '10 s'; '30' = '30 s'; '60' = '1 min' }
         volume        = [ordered]@{ '0.5' = 'half'; '1' = 'the default (~-21 LUFS)'; '2' = 'double'; '4' = 'the most' }
         ms            = [ordered]@{ '0' = 'the default'; '50' = 'the sound 50 ms later'; '100' = 'the sound 100 ms later'; '-50' = 'the sound 50 ms earlier' }
