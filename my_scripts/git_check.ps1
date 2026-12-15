@@ -45,7 +45,8 @@
 # overwrite it fails and is reported). Not asked when the input is redirected.
 # Branches in $BEHIND_IGNORED (gfx-dll-backend and trimmed-bevy in benilla,
 # benilla-gfx and benilla-trimmed, plus main in the latter two) aren't reported
-# as behind their remote unless they are checked out.
+# as behind their remote unless they are checked out. The same goes for net9-port
+# in BloogBot and main in BloogBot_net9 (one branch per clone).
 # Branches matching $PR_BRANCHES (fix-* in classic-db and tbc-db: pull requests
 # to cmangos, pushed to my fork and tracking upstream/master) aren't reported as
 # behind or ahead of their upstream unless they are checked out; commits of
@@ -150,6 +151,7 @@ $WOW_REPOS = @(
     (Join-Path $codeRootDir 'dev\wow\wowser')
     (Join-Path $codeRootDir 'dev\cs\WowBot')
     (Join-Path $codeRootDir 'dev\cs\BloogBot')
+    (Join-Path $codeRootDir 'dev\cs\BloogBot_net9')
     (Join-Path $codeRootDir 'dev\cs\AmeisenBotX')
     (Join-Path $codeRootDir 'dev\go\wotlk-sim')
     (Join-Path $codeRootDir 'dev\wow\azerothcore_lua_scripts')
@@ -166,6 +168,8 @@ $BEHIND_IGNORED = @{
     (Join-Path $codeRootDir 'dev\wow\benilla')         = $BENILLA_SIDE_BRANCHES
     (Join-Path $codeRootDir 'dev\wow\benilla-gfx')     = $BENILLA_COPY_SIDE_BRANCHES
     (Join-Path $codeRootDir 'dev\wow\benilla-trimmed') = $BENILLA_COPY_SIDE_BRANCHES
+    (Join-Path $codeRootDir 'dev\cs\BloogBot')         = @('net9-port')
+    (Join-Path $codeRootDir 'dev\cs\BloogBot_net9')    = @('main')
 }
 # Pull request branches (-like patterns): pushed to my fork, they track the upstream they're meant for and stay
 # ahead of / behind it until merged; not reported against it unless checked out
