@@ -253,8 +253,9 @@ function New-PythonLauncher {
 
 # --- a build script ------------------------------------------------------------------------------
 
-# A script that builds and runs the app, its args after --: its own options and values given
+# A script that builds and runs the app, its args after --: its own options and values given.
+# Only the script under the project root completes so (not a my_scripts one of the same name)
 function New-ScriptLauncher {
     param([string[]]$Commands, $Options, [hashtable]$Values = @{})
-    @{ Commands = $Commands; Split = '--'; Options = $Options; Values = $Values }
+    @{ Commands = $Commands; Split = '--'; Options = $Options; Values = $Values; ExeInRoot = $true }
 }

@@ -34,7 +34,9 @@
 #                 of its own (Options, Values, Positional) with Commands, an optional Verb (the
 #                 word after the command: run, build) and Split: '--' (the app's args after a
 #                 --), 'Positional' (after the launcher's positional: go's package, python's
-#                 script) or none (no app args: dotnet build). A launcher completes only inside
+#                 script) or none (no app args: dotnet build); ExeInRoot = $true: only the
+#                 project's own script (a build.ps1 under the root, not a my_scripts one of the
+#                 same name). A launcher completes only inside
 #                 its project (RequireRoot), and one command may launch several projects: the
 #                 root found above the cwd (or a path on the line) picks the project
 #   Options       @{ Short = 'x'; Long = 'device'; Arg = 'device'; Help = '...' } per option;
@@ -314,6 +316,14 @@ function Get-CustomCompletionStarts {
     $Cwd
 }
 
+# The entries registered for a typed command: by its file name without, then with its extension
+function Find-CustomCompletionEntries {
+    param([string]$ExeText)
+    $entries = $global:CustomCompletionSpecs[[IO.Path]::GetFileNameWithoutExtension($ExeText)]
+    if (-not $entries) { $entries = $global:CustomCompletionSpecs[[IO.Path]::GetFileName($ExeText)] }
+    $entries
+}
+
 # The entry of a command for this line: the first whose project root is found above a start
 # (launchers and RequireRoot specs need that), else the first that falls back to its ProjectDir.
 # @{ Entry; Root } or $null
@@ -326,6 +336,11 @@ function Find-CustomCompletionEntry {
             if ($launcher -and $launcher.Verb -and -not ($Words.Count -and $Words[0] -ceq $launcher.Verb)) { continue }
             if (-not $markersOnly -and ($launcher -or $entry.Spec.RequireRoot)) { continue }
             $root = Resolve-CustomCompletionRoot $entry.Spec $starts -MarkersOnly:$markersOnly
+            if ($root -and $launcher -and $launcher.ExeInRoot) {
+                # a project's own script (build.ps1): not another one of the same name
+                $exePath = if ([IO.Path]::IsPathRooted($ExeText)) { $ExeText } else { Join-Path $Cwd $ExeText }
+                if (-not ([IO.Path]::GetFullPath($exePath)).StartsWith($root + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            }
             if ($root) { return @{ Entry = $entry; Root = $root } }
         }
     }
@@ -342,8 +357,15 @@ function Get-CustomCompletionMatches {
     $parts = @([regex]::Matches($CommandText, '"[^"]*"?|''[^'']*''?|\S+') | ForEach-Object { $_.Value })
     if (-not $parts.Count) { return $null }
     $exeText = $parts[0].Trim('"', "'")
-    $entries = $global:CustomCompletionSpecs[[IO.Path]::GetFileNameWithoutExtension($exeText)]
-    if (-not $entries) { $entries = $global:CustomCompletionSpecs[[IO.Path]::GetFileName($exeText)] }
+    $entries = Find-CustomCompletionEntries $exeText
+    if (-not $entries) {
+        # an alias (.ioq3 -> my_scripts\ioq3.ps1): its target's completion
+        $alias = Get-Alias -Name $exeText -ErrorAction SilentlyContinue
+        if ($alias -and $alias.Definition) {
+            $exeText = $alias.Definition
+            $entries = Find-CustomCompletionEntries $exeText
+        }
+    }
     if (-not $entries -or -not ($global:CustomCompletionAuto -or $global:CustomCompletionForce)) { return $null }
     if ($parts.Count -eq 1 -and $CommandText -notmatch '\s$') { return $null }   # still on the exe
 
