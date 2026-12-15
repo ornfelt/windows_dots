@@ -287,9 +287,16 @@ Register-CustomCompletion @{
             }
         }
         hdd    = @{
-            Help       = 'the HDDs mounted here; hdd name <drive> [<name>] names one'
+            Help       = 'the HDDs mounted here; hdd name <drive> [<name>] names one (--pc: on another PC)'
+            Options    = @(
+                @{ Long = 'pc'; Arg = 'pc'; Help = 'another PC: its mounted HDDs, or name one there (a job there)' }
+                @{ Long = 'mount'; Arg = 'drive'; Help = 'name: the drive or mount (as the positional)' }
+                @{ Long = 'name'; Arg = 'hddname'; Help = 'name: the HDD''s name (as the positional)' }
+            )
             Positional = @{ Arg = 'hddarg'; Max = 3 }
             Values     = @{
+                drive   = { Get-PcDatasyncDrives }
+                hddname = '<name>'
                 hddarg = {
                     param($ctx)
                     $bare = @(Get-CustomCompletionBareWords $ctx.Spec $ctx.Words)
