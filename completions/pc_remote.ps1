@@ -1,6 +1,7 @@
-# pc_remote ({my_notes_path}/scripts/bg): the listener pc_remote.py, its sender pc_remote_send.py
-# and pc_remote_lan.py (the listener for a PC with neither tailscale nor ntfy, reached through a
-# bridge). The shape is described in _lib.ps1; the options mirror each script's build_parser().
+# pc_remote ({my_notes_path}/scripts/bg): the listener pc_remote.py, its sender pc_remote_send.py,
+# pc_remote_lan.py (the listener for a PC with neither tailscale nor ntfy, reached through a
+# bridge) and pc_remote_versions.py (does every PC's listener run the latest code). The shape is
+# described in _lib.ps1; the options mirror each script's build_parser().
 #
 #   python pc_remote_send.py <Tab>                       the actions and queries
 #   python pc_remote_send.py key <Tab>                   the keys (KEYS in pc_remote.py)
@@ -8,6 +9,7 @@
 #   python pc_remote_send.py ping -t lenovo2 --lan <Tab> a LAN address
 #   python pc_remote.py --key <Tab>                      the keys
 #   python pc_remote_lan.py --bind <Tab>                 this PC's LAN addresses
+#   python pc_remote_versions.py <Tab>                   the PCs of pc_labels.txt
 #
 # The actions and keys are read from pc_remote.py (cached until it changes), never from a running
 # listener, and no helper reads a token or topic. The PCs come from pc_datasync.ps1's helper.
@@ -225,6 +227,40 @@ Register-CustomCompletion @{
         port    = $pcRemotePort
         text    = [ordered]@{}
         allow   = [ordered]@{ '192.168.0.0/16' = 'the usual home LAN'; '10.0.0.0/8' = 'a 10.x LAN'; '172.16.0.0/12' = 'a 172.16-31.x LAN' }
+        shell   = $pcRemoteShells
+    }
+}
+
+Register-CustomCompletion @{
+    Commands      = @('pc_remote_versions')
+    ProjectMarker = @($pcRemoteScript)
+    Title         = 'pc_remote_versions'
+    Launchers     = @(New-PythonLauncher -Script 'pc_remote_versions.py' -Named)
+    Options       = @(
+        $pcRemoteHelp
+        @{ Short = 'p'; Long = 'pc'; Arg = 'pc'; Help = 'only this PC (as the positional), repeatable' }
+        @{ Long = 'no-fetch'; Help = 'compare with origin/main as last fetched here' }
+        @{ Long = 'via'; Arg = 'via'; Help = 'the transport' }
+        @{ Long = 'lan'; Arg = 'lan'; Help = 'also the pc_remote_lan.py PC at this LAN address (ip[:port]), through --bridge' }
+        @{ Long = 'lan-name'; Arg = 'text'; Help = '--lan: its computer name (default: its LAN address)' }
+        @{ Long = 'bridge'; Arg = 'pc'; Help = '--lan: the PC that forwards to it' }
+        @{ Long = 'restart'; Help = 'then Pull notes + restart on every PC that needs it (asks first)' }
+        @{ Short = 'y'; Long = 'yes'; Help = '--restart without asking' }
+        @{ Short = 'v'; Long = 'verbose'; Help = 'every differing file, the current PCs too' }
+        @{ Long = 'json'; Help = 'the result as json' }
+        @{ Long = 'timeout'; Arg = 'seconds'; Help = 'seconds per request' }
+        @{ Long = 'ntfy-wait'; Arg = 'seconds'; Help = 'how long the ntfy answers are waited for' }
+        @{ Long = 'no-color'; Help = 'plain output' }
+        @{ Short = 'd'; Long = 'debug'; Help = 'print the equivalent commands and run nothing' }
+        @{ Long = 'cmd-shell'; Arg = 'shell'; Help = 'the shell of --debug' }
+    )
+    Positional    = @{ Arg = 'pc' }
+    Values        = @{
+        pc      = { param($ctx) Get-PcDatasyncPcs $ctx }
+        via     = [ordered]@{ both = 'tailscale, then ntfy for the rest (the default)'; tailscale = 'tailscale only'; ntfy = 'ntfy only' }
+        lan     = [ordered]@{ '192.168.1.' = 'the LAN PC''s address (pc_remote_lan.py --status prints it)' }
+        text    = [ordered]@{}
+        seconds = [ordered]@{ '8' = '8 (the --timeout default)'; '12' = '12 (the --ntfy-wait default)'; '30' = '30' }
         shell   = $pcRemoteShells
     }
 }
