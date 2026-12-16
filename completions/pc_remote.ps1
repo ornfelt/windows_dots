@@ -175,7 +175,7 @@ Register-CustomCompletion @{
         }
         key        = { param($ctx) Get-PcRemoteKeys $ctx }
         pc         = { param($ctx) Get-PcDatasyncPcs $ctx }
-        lan        = [ordered]@{ '192.168.1.' = 'the LAN PC''s address (pc_remote_lan.py --status prints it)' }
+        lan        = [ordered]@{}
         text       = [ordered]@{}
         file       = '<file>'
         monitor    = $pcRemoteMonitors
@@ -258,7 +258,7 @@ Register-CustomCompletion @{
     Values        = @{
         pc      = { param($ctx) Get-PcDatasyncPcs $ctx }
         via     = [ordered]@{ both = 'tailscale, then ntfy for the rest (the default)'; tailscale = 'tailscale only'; ntfy = 'ntfy only' }
-        lan     = [ordered]@{ '192.168.1.' = 'the LAN PC''s address (pc_remote_lan.py --status prints it)' }
+        lan     = [ordered]@{}
         text    = [ordered]@{}
         seconds = [ordered]@{ '8' = '8 (the --timeout default)'; '12' = '12 (the --ntfy-wait default)'; '30' = '30' }
         shell   = $pcRemoteShells
