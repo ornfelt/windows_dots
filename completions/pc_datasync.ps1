@@ -276,6 +276,7 @@ Register-CustomCompletion @{
                 @{ Long = 'loc'; Arg = 'location'; Help = 'only this location''s'; Repeat = $true }
                 @{ Long = 'older'; Arg = 'age'; Help = 'only batches older than this' }
                 @{ Long = 'all'; Help = 'with -v: every file of a batch' }
+                @{ Long = 'pc'; Arg = 'pc'; Help = 'another PC: its trash and its HDDs'' (a job there; purge asks here)' }
             )
             Positional = @{ Arg = 'trasharg' }
             Values     = @{
