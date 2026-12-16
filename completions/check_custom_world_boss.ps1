@@ -36,7 +36,7 @@ Register-CustomCompletion @{
         @{ Long = 'down'; Arg = 'sql'; Help = 'the down script (default customWorldBoss-down.sql next to the up script)' }
         @{ Long = 'world-db'; Arg = 'db'; Help = 'the world database (default acore_world)' }
         @{ Long = 'no-live'; Help = 'skip the live world db and the server logs' }
-        @{ Long = 'in-game'; Help = 'also spawn and check the creatures in game (wow_char_setup)' }
+        @{ Long = 'in-game'; Help = 'also spawn the creatures and run .startevent / .stopevent in game (wow_char_setup; a WITH_LUA build)' }
         @{ Long = 'char'; Arg = 'char'; Help = 'the character for --in-game (default jonas)' }
         @{ Long = 'log-dir'; Arg = 'dir'; Help = 'the worldserver''s log dir (default: the newest Server.log of the acore builds)' }
         @{ Long = 'config'; Arg = 'file'; Help = 'config.txt with the mysql root user' }
