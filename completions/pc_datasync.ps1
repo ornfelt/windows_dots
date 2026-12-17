@@ -232,6 +232,7 @@ Register-CustomCompletion @{
                 @{ Long = 'by-dir'; Help = 'counts per top-level dir' }
                 @{ Long = 'all'; Help = 'every file, and whole content diffs' }
                 @{ Short = 'U'; Long = 'context'; Arg = 'lines'; Help = '--content: lines of context' }
+                @{ Long = 'secrets'; Help = '--content: print keys, tokens and passwords as they are (default <hidden N>)' }
                 @{ Long = 'json'; Help = 'the comparisons as json, -n files per kind (what /datasync/diff answers the app)' }
             )
             Positional = @{ Arg = 'diffarg'; Max = 3 }
