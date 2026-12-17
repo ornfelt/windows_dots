@@ -368,5 +368,20 @@ Register-CustomCompletion @{
         peers  = @{
             Help = 'every PC on the tailnet and what its pc_remote answers'
         }
+        'check-config' = @{
+            Help    = 'test every connection string in config.txt / sqls_config.txt (check_connections.py): here, --pc / --all elsewhere'
+            Options = @(
+                @{ Long = 'pc'; Arg = 'otherpc'; Help = 'on another PC (a job there, its own files)'; Repeat = $true }
+                @{ Long = 'all'; Help = 'this PC and every PC that answers' }
+                @{ Long = 'remote'; Help = 'also log in to servers that aren''t the PC itself' }
+                @{ Long = 'only'; Arg = 'entry'; Help = 'only entries whose name, database or file name matches (glob)'; Repeat = $true }
+                @{ Short = 'p'; Long = 'problems'; Help = 'this PC alone: only what isn''t ok' }
+                @{ Long = 'json'; Help = 'as json' }
+            )
+            Values  = @{
+                otherpc = { param($ctx) Get-PcDatasyncPcs $ctx }
+                entry   = { param($ctx) if (Get-Command Get-CheckConnectionsNames -ErrorAction SilentlyContinue) { Get-CheckConnectionsNames } }
+            }
+        }
     }
 }
