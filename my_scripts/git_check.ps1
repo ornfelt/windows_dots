@@ -468,11 +468,13 @@ $gitExe = (Get-Command git).Source
 
 # The -c option giving git the owner's token for a private GitHub remote of the
 # repo, through a credential helper that reads it from the environment so it
-# doesn't show up in the process list; nothing if the remote has no token
+# doesn't show up in the process list; nothing if the remote has no token. The
+# empty helper first drops the configured ones (Git for Windows' credential
+# manager, gh), so a stored login can't answer before it.
 function Get-CredentialArgs([string]$Repo, [string]$Remote) {
     $var = Get-TokenVar (git -C $Repo remote get-url $Remote 2>$null)
     if ($var -and [System.Environment]::GetEnvironmentVariable($var)) {
-        return @('-c', "credential.https://github.com.helper=!f() { echo username=x-access-token; echo `"password=`$$var`"; }; f")
+        return @('-c', 'credential.helper=', '-c', "credential.https://github.com.helper=!f() { echo username=x-access-token; echo `"password=`$$var`"; }; f")
     }
 }
 
