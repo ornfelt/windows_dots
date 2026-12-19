@@ -253,7 +253,8 @@ foreach ($attempt in 1..6) {
     }
 
     $answer = Read-Host "Run it? [y/N]"
-    if ($answer.Trim().ToLower() -notin @('y', 'yes')) {
+    # "$answer": Read-Host gives $null when stdin is closed, which counts as no
+    if ("$answer".Trim().ToLower() -notin @('y', 'yes')) {
         exit 1
     }
 
