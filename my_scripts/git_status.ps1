@@ -71,10 +71,14 @@ if (-not $originUrl) {
     exit 1
 }
 
-# Where to reach origin: through a token URL when there is a token for it (the
-# same owners and tokens as git_push.ps1), otherwise through the remote itself
-$remoteUrl        = "origin"
-$remoteUrlDisplay = "origin"
+# Where to reach origin: the GitHub URL with the owner's token when there is
+# one (the same owners and tokens as git_push.ps1), otherwise the remote itself.
+# The token stays off the command line, as in git_push.ps1: a one-off
+# credential helper reads it from the environment, after an empty one drops the
+# configured helpers (Git for Windows' credential manager, gh).
+$remoteUrl   = "origin"
+$authArgs    = @()
+$authDisplay = ""
 if ($originUrl -match "github.com[:/](?<owner>[^/]+)/(?<repo>[^/]+)(\.git)?$") {
     $repoOwner = $Matches['owner']
     $repoName  = $Matches['repo']
@@ -93,19 +97,22 @@ if ($originUrl -match "github.com[:/](?<owner>[^/]+)/(?<repo>[^/]+)(\.git)?$") {
         $tokenValue = [System.Environment]::GetEnvironmentVariable($tokenEnvVarName)
     }
     if ($tokenValue) {
-        $remoteUrl        = "https://${tokenValue}@github.com/$repoOwner/$repoName"
-        $remoteUrlDisplay = "https://`$env:$tokenEnvVarName@github.com/$repoOwner/$repoName"
+        # Single quotes keep $1 and the token variable for git's sh; no double
+        # quotes in the helper, as PowerShell 5.1 drops them from native arguments.
+        $credentialHelper = "!f() { test `$1 = get && echo username=x-access-token && echo password=`$$tokenEnvVarName; }; f"
+        $authArgs    = @('-c', 'credential.helper=', '-c', "credential.helper=$credentialHelper")
+        $authDisplay = " -c credential.helper= -c 'credential.helper=$credentialHelper'"
+        $remoteUrl   = "https://github.com/$repoOwner/$repoName"
     }
 }
 
 if ($remoteUrl -eq "origin") {
     $fetchCommandActual  = "git fetch origin"
-    $fetchCommandDisplay = "git fetch origin"
 } else {
     # A URL fetch only updates origin/* with an explicit refspec
-    $fetchCommandActual  = "git fetch $remoteUrl '+refs/heads/*:refs/remotes/origin/*'"
-    $fetchCommandDisplay = "git fetch $remoteUrlDisplay '+refs/heads/*:refs/remotes/origin/*'"
+    $fetchCommandActual  = "git$authDisplay fetch $remoteUrl '+refs/heads/*:refs/remotes/origin/*'"
 }
+$fetchCommandDisplay = $fetchCommandActual
 
 $pushScript = Join-Path $PSScriptRoot 'git_push.ps1'
 
@@ -173,7 +180,7 @@ function Get-NextStep {
     #    sync or fetch it does.
     if (-not $script:remoteChecked) {
         $script:remoteChecked = $true
-        $lsOutput = git ls-remote $remoteUrl "refs/heads/$remoteBranch" 2>$null
+        $lsOutput = git @authArgs ls-remote $remoteUrl "refs/heads/$remoteBranch" 2>$null
         if ($LASTEXITCODE -eq 0) {
             $remoteSha = ""
             if ($lsOutput) {
