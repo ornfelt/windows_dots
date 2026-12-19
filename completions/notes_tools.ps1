@@ -7,6 +7,7 @@
 #
 #   python md_commit_check.py <Tab>                  the options (the positional: the nvim dir)
 #   python md_commit_check.py --file <Tab>           the lua files of {ps_profile_path}/nvim
+#   python md_commit_check.py --rev <Tab>            the recent commits of the nvim config (frozen notes)
 #   python "$env:my_notes_path\scripts\vim\md_commit_stamp.py" --file <Tab>   from any dir
 #
 # The launchers are -Named: python's own completion stays for the other scripts of scripts/vim.
@@ -24,10 +25,14 @@ $mdCommitCheckSwitches = @(
     'create-missing:create the missing notes (on by default)'
 )
 
-# --file: the lua files of the scripts' default source, {ps_profile_path}/nvim or else the
-# windows_dots clone under {code_root_dir}, relative to it
+# The scripts' default source: {ps_profile_path}/nvim or else the windows_dots clone under {code_root_dir}
+function Get-MdCommitNvimDir {
+    if ($env:ps_profile_path) { Join-Path $env:ps_profile_path 'nvim' } else { Join-Path $env:code_root_dir 'dev/x/windows_dots/nvim' }
+}
+
+# --file: the lua files of the scripts' default source, relative to it
 function Get-MdCommitLuaFiles {
-    $nvim = if ($env:ps_profile_path) { Join-Path $env:ps_profile_path 'nvim' } else { Join-Path $env:code_root_dir 'dev/x/windows_dots/nvim' }
+    $nvim = Get-MdCommitNvimDir
     if (-not (Test-Path -LiteralPath $nvim)) { return }
     $dirs = @($nvim) + @(Get-ChildItem -LiteralPath $nvim -Directory -Recurse | ForEach-Object FullName)
     Get-CustomCompletionCached "md_commit|lua|$nvim" $dirs {
@@ -39,6 +44,16 @@ function Get-MdCommitLuaFiles {
     }
 }
 
+# --rev: the last commits of the nvim config, newest first, with date and subject
+function Get-MdCommitRevs {
+    $nvim = Get-MdCommitNvimDir
+    if (-not (Test-Path -LiteralPath $nvim)) { return }
+    git -C $nvim log -n 30 --format='%h%x09%ad %s' --date=short -- . 2>$null | ForEach-Object {
+        $sha, $subject = $_ -split "`t", 2
+        New-CompletionValue $sha $subject
+    }
+}
+
 function New-MdCommitOptions {
     param([string[]]$Switches)
     $options = @(
@@ -46,6 +61,7 @@ function New-MdCommitOptions {
         @{ Long = 'nvim-dir'; Arg = 'dir'; Help = 'the nvim config (named form of the positional)' }
         @{ Long = 'notes-dir'; Arg = 'dir'; Help = 'the dir of the notes' }
         @{ Long = 'file'; Arg = 'lua'; Help = 'only this lua file or its note'; Repeat = $true }
+        @{ Long = 'rev'; Arg = 'rev'; Help = 'the lua files and their commits as of this commit (frozen notes)' }
     )
     foreach ($entry in $Switches) {
         $name, $help = $entry -split ':', 2
@@ -58,6 +74,7 @@ function New-MdCommitOptions {
 $mdCommitValues = @{
     dir = '<dir>'
     lua = { param($ctx) Get-MdCommitLuaFiles }
+    rev = { param($ctx) Get-MdCommitRevs }
 }
 
 foreach ($mdCommitName in 'md_commit_check', 'md_commit_stamp') {
