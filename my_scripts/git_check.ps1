@@ -53,6 +53,8 @@
 # theirs that are on no remote still are.
 # A fetch that takes longer than $env:GIT_CHECK_TIMEOUT seconds (default 60) is
 # stopped and warned about.
+# Worktrees of one repo (benilla-trimmed is one of benilla's) share its refs, so
+# they're fetched once, through the first of them.
 # Exits with 1 if any repo has something to commit, push or pull, and with 2 on
 # an unknown option, category or directory.
 
@@ -518,7 +520,13 @@ function Invoke-Pull([string]$Repo, $Pull) {
 # they share its refs), so the ahead/behind counts match the remotes
 if ($fetch) {
     $PollIntervalMs = 200
+    # worktrees of one repo share its refs, and two fetches into the same refs at
+    # once fail ("cannot lock ref"), so each git dir is fetched once
+    $fetchedGitDirs = @{}
     $jobs = foreach ($repo in $repos) {
+        $commonDir = git -C $repo rev-parse --path-format=absolute --git-common-dir
+        if ($fetchedGitDirs.ContainsKey($commonDir)) { continue }
+        $fetchedGitDirs[$commonDir] = 1
         [PSCustomObject]@{
             Repo     = $repo
             Remotes  = New-Object System.Collections.Generic.Queue[String] (,[string[]]@(git -C $repo remote))
