@@ -1,3 +1,38 @@
+# User modules from a local copy when Documents is on a network share (work PCs:
+# \\seusers...\homedir$). Otherwise every module lookup searches the share - the
+# "Searching for available modules ... Searching UNC share" progress - and
+# PSReadLine / PSFzf load from it, which made a new shell take 6-12 s.
+# Install-Module -Scope CurrentUser still installs onto the share, so a module or
+# version there that the local copy lacks is copied over on the next start.
+# .NET calls only up to the PSModulePath change: the first cmdlet call from a
+# module that isn't loaded yet would search the share too.
+function Test-ProfileNetworkPath([string]$Path) {
+    $Path.StartsWith('\\') -or ([IO.Path]::IsPathRooted($Path) -and
+        [IO.DriveInfo]::new([IO.Path]::GetPathRoot($Path)).DriveType -eq [IO.DriveType]::Network)
+}
+$UserModulePath = [IO.Path]::Combine([Environment]::GetFolderPath('MyDocuments'), 'WindowsPowerShell\Modules')
+$UserModulePathIsRemote = Test-ProfileNetworkPath $UserModulePath
+if ($UserModulePathIsRemote -and [IO.Directory]::Exists($UserModulePath)) {
+    $LocalModulePath = [IO.Path]::Combine($env:LOCALAPPDATA, 'WindowsPowerShell\Modules')
+    $LocalModuleCopyFailed = $false
+    foreach ($module in [IO.Directory]::GetDirectories($UserModulePath)) {
+        $localModule = [IO.Path]::Combine($LocalModulePath, [IO.Path]::GetFileName($module))
+        $missing = -not [IO.Directory]::Exists($localModule) -or
+            @([IO.Directory]::GetDirectories($module) | Where-Object {
+                -not [IO.Directory]::Exists([IO.Path]::Combine($localModule, [IO.Path]::GetFileName($_))) }).Count -gt 0
+        if (-not $missing) { continue }
+        if (-not [Console]::IsOutputRedirected) {
+            $Host.UI.WriteLine("profile: copying module $([IO.Path]::GetFileName($module)) from the network share to $LocalModulePath")
+        }
+        & "$env:SystemRoot\System32\robocopy.exe" $module $localModule /E /NFL /NDL /NJH /NJS /NP > $null
+        if ($LASTEXITCODE -ge 8) { $LocalModuleCopyFailed = $true }  # robocopy: 0-7 is success
+    }
+    if (-not $LocalModuleCopyFailed -and [IO.Directory]::Exists($LocalModulePath)) {
+        $env:PSModulePath = (@($LocalModulePath) + @($env:PSModulePath -split ';' | Where-Object {
+            $_ -and $_.TrimEnd('\') -ne $UserModulePath -and $_.TrimEnd('\') -ne $LocalModulePath })) -join ';'
+    }
+}
+
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 # Note: to reload profile, run:
@@ -54,14 +89,15 @@ if (-not $HasFzf) {
     Write-ProfileSetupHint "fzf not found on PATH - Ctrl+t, Alt+d and the PSFzf bindings are disabled. Install it with: winget install junegunn.fzf"
 }
 #Install-Module -Name PSFzf -Force -Scope CurrentUser
-$HasPSFzfModule = $true
-try { Import-Module PSFzf -ErrorAction Stop }
-catch [System.IO.FileNotFoundException] { $HasPSFzfModule = $false }
-catch { }  # installed but failed to load, e.g. because fzf is not on PATH
+# PSFzf is imported once the shell sits idle at its first prompt (PowerShell.OnIdle), not
+# here: the import took ~0.5 s of every start. Alt+t and Ctrl+r pressed before that import
+# it first; its exported commands (Invoke-FuzzySetLocation, ...) load it when first used
+$HasPSFzfModule = @($env:PSModulePath -split ';' | Where-Object {
+    $_ -and [IO.Directory]::Exists([IO.Path]::Combine($_, 'PSFzf')) }).Count -gt 0
 if (-not $HasPSFzfModule) {
     Write-ProfileSetupHint "PSFzf module not installed - Alt+t, Ctrl+r, Alt+c, Ctrl+f, Ctrl+g and Ctrl+k are disabled. Install it with: Install-Module -Name PSFzf -Scope CurrentUser -Force"
 }
-$HasPSFzf = $HasFzf -and [bool](Get-Module PSFzf)
+$HasPSFzf = $HasFzf -and $HasPSFzfModule
 # Make FZF be case insensitive
 $env:_PSFZF_FZF_DEFAULT_OPTS = '-i'
 #Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+f' -PSReadlineChordReverseHistory 'Ctrl+r'
@@ -69,8 +105,34 @@ $env:_PSFZF_FZF_DEFAULT_OPTS = '-i'
 # alt 1: PSFzf with built-in provider
 #Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t' -PSReadlineChordReverseHistory 'Ctrl+r'
 if ($HasPSFzf) {
-    Set-PsFzfOption -PSReadlineChordProvider 'Alt+t'
-    Set-PsFzfOption -PSReadlineChordReverseHistory 'Ctrl+r'
+    function Import-ProfilePSFzf {
+        if ($global:ProfilePSFzfLoaded) { return }
+        Import-Module PSFzf -Global -ErrorAction Stop
+        Set-PsFzfOption -PSReadlineChordProvider 'Alt+t'
+        Set-PsFzfOption -PSReadlineChordReverseHistory 'Ctrl+r'
+        $global:ProfilePSFzfLoaded = $true
+    }
+    # Alt+c in Vi command mode only: the import used to bind it there while Alt+c was still
+    # free, the profile binds its own Alt+c (insert mode) further down
+    $psfzfStubs = @(
+        @{ Chord = 'Alt+t'; Modes = 'Insert', 'Command'; Brief = 'Fzf Provider Select'
+            Description = 'Imports PSFzf (not loaded yet), then runs its handler'
+            Run = { Import-ProfilePSFzf; & (Get-Module PSFzf) Invoke-FzfPsReadlineHandlerProvider } }
+        @{ Chord = 'Ctrl+r'; Modes = 'Insert', 'Command'; Brief = 'Fzf Reverse History Select'
+            Description = 'Imports PSFzf (not loaded yet), then runs its handler'
+            Run = { Import-ProfilePSFzf; & (Get-Module PSFzf) Invoke-FzfPsReadlineHandlerHistory } }
+        @{ Chord = 'Alt+c'; Modes = 'Command'; Brief = 'Fzf Set Location'
+            Description = 'Run fzf to select directory to set current location'
+            Run = { Import-ProfilePSFzf; & (Get-Module PSFzf) Invoke-FzfPsReadlineHandlerSetLocation } }
+    )
+    foreach ($stub in $psfzfStubs) {
+        foreach ($mode in $stub.Modes) {
+            Set-PSReadLineKeyHandler -Chord $stub.Chord -ViMode $mode -BriefDescription $stub.Brief `
+                -Description $stub.Description -ScriptBlock $stub.Run
+        }
+    }
+    Remove-Variable stub, mode, psfzfStubs
+    $null = Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -MaxTriggerCount 1 -SupportEvent -Action { Import-ProfilePSFzf }
 }
 
 # alt 2: custom normalizing, but slow due to Get-ChildItem recursion 
@@ -312,8 +374,45 @@ Register-ArgumentCompleter -CommandName '.git_check', 'git_check.ps1' -Parameter
 $CustomCompletionAuto = $true
 $CustomCompletionTabMenu = $true
 $CustomCompletionKey = 'Alt+s'
-if (Test-Path -LiteralPath "$PSScriptRoot\completions\_lib.ps1") {
-    . "$PSScriptRoot\completions\_lib.ps1"
+
+# A local copy of the *.ps1 files in $Source, a folder on a network share: copies the new and
+# changed ones and deletes the ones gone from $Source. Returns $Destination, or $Source when
+# the copy fails (e.g. another shell starting at the same time)
+function Sync-ProfileLocalCopy([string]$Source, [string]$Destination) {
+    $temp = $null
+    try {
+        $names = @{}
+        [void][IO.Directory]::CreateDirectory($Destination)
+        foreach ($file in ([IO.DirectoryInfo]$Source).GetFiles('*.ps1')) {
+            $names[$file.Name] = $true
+            $target = [IO.FileInfo][IO.Path]::Combine($Destination, $file.Name)
+            if ($target.Exists -and $target.Length -eq $file.Length -and $target.LastWriteTimeUtc -eq $file.LastWriteTimeUtc) { continue }
+            # via a temp file, so a shell starting meanwhile never loads a half-written one
+            $temp = "$($target.FullName).$PID.tmp"
+            [void]$file.CopyTo($temp, $true)
+            [IO.File]::SetLastWriteTimeUtc($temp, $file.LastWriteTimeUtc)
+            if ($target.Exists) { [IO.File]::Replace($temp, $target.FullName, [NullString]::Value) } else { [IO.File]::Move($temp, $target.FullName) }
+            $temp = $null
+        }
+        foreach ($file in ([IO.DirectoryInfo]$Destination).GetFiles('*.ps1')) {
+            if (-not $names.ContainsKey($file.Name)) { $file.Delete() }
+        }
+        return $Destination
+    } catch {
+        if ($temp) { try { [IO.File]::Delete($temp) } catch { } }
+        return $Source
+    }
+}
+
+# On a network share (work PCs) the completion files load from a local copy in
+# %LOCALAPPDATA%\WindowsPowerShell\completions, refreshed from completions\ on every start:
+# ~0.9 s against ~2.3 s from the share. Edit the files in completions\, not the copy
+$CompletionsPath = Join-Path $PSScriptRoot 'completions'
+if ((Test-ProfileNetworkPath $CompletionsPath) -and [IO.Directory]::Exists($CompletionsPath)) {
+    $CompletionsPath = Sync-ProfileLocalCopy $CompletionsPath ([IO.Path]::Combine($env:LOCALAPPDATA, 'WindowsPowerShell\completions'))
+}
+if (Test-Path -LiteralPath "$CompletionsPath\_lib.ps1") {
+    . "$CompletionsPath\_lib.ps1"
 }
 
 # wez, wec, rim and keepawake build their paths from $env:code_root_dir
