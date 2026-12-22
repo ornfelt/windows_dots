@@ -464,6 +464,29 @@ function run_vimu {
 Set-Alias -Name vimu -Value run_vimu
 
 # ---------------------------------------------------------------------------
+# Fast start: my nvim fork instead of a server
+#
+# The fork ({code_root_dir}/dev/c/neovim, branch fast-start) starts fast by
+# itself: it keeps the compiled config in one file, and finds the language
+# servers on PATH with far fewer file lookups. With it installed, `vim` / `vi`
+# start it, and no servers are used; `nvim` stays the installed nvim.
+#
+# Install it from that branch's checkout, after building it:
+#   cmake --install build --prefix $env:LOCALAPPDATA\nvim-fork
+#
+# NVIM_FAST_START=0 (or off/false/no) goes back to the servers below; the nvim
+# config and ~/.wezterm/nvim_server.lua read the same variable:
+#   setx NVIM_FAST_START 0   (then restart wezterm and the shells)
+# ---------------------------------------------------------------------------
+# A shell in nvim's :terminal inherits that nvim's VIMRUNTIME, which breaks the
+# other nvim (the fork and the installed one are different versions)
+if ($env:NVIM) { $env:VIMRUNTIME = $null }
+
+$NvimForkExe = "$env:LOCALAPPDATA\nvim-fork\bin\nvim.exe"
+$VimUseFastFork = ("$env:NVIM_FAST_START".Trim() -notmatch '^(0|off|false|no)$') -and
+    $env:LOCALAPPDATA -and (Test-Path -LiteralPath $NvimForkExe)
+
+# ---------------------------------------------------------------------------
 # Headless nvim servers (wezterm)
 #
 # ~/.wezterm/nvim_server.lua keeps `nvim --headless --listen ...` servers warm
@@ -674,7 +697,11 @@ function Invoke-NvimServer {
 # Overrides the plain `vim` alias set further up; `nvim` and `vi` are left
 # alone, so there is always a way to start an editor without a server
 # (only when nvim is installed, see the hint printed further up otherwise)
-if ($VimUseNvimServer -and $nvimPath) {
+if ($VimUseFastFork) {
+    Set-Alias -Name vim -Value $NvimForkExe
+    Set-Alias -Name vi -Value $NvimForkExe
+}
+elseif ($VimUseNvimServer -and $nvimPath) {
     Set-Alias -Name vim -Value Invoke-NvimServer
     Set-Alias -Name vi -Value Invoke-NvimServer
 }
