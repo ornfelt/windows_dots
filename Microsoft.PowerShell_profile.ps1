@@ -854,6 +854,30 @@ function .co {
     copilot --allow-all @args
 }
 
+# .co with the other context tier than contextTier in the Copilot settings (default <-> long_context),
+# for this session only; the settings file is not changed
+function .cox {
+    $defaultTier = 'default'
+    $longTier = 'long_context'
+    $copilotHome = if ($env:COPILOT_HOME) { $env:COPILOT_HOME } else { Join-Path $env:USERPROFILE '.copilot' }
+    $settingsPath = Join-Path $copilotHome 'settings.json'
+
+    $tier = $null
+    if (Test-Path $settingsPath) {
+        try {
+            $tier = (Get-Content $settingsPath -Raw | ConvertFrom-Json).contextTier
+        } catch {
+            Write-Error "Could not read contextTier from ${settingsPath}: $_"
+            return
+        }
+    }
+    if (-not $tier) { $tier = $defaultTier }
+
+    $otherTier = if ($tier -eq $longTier) { $defaultTier } else { $longTier }
+    Write-Host "contextTier in settings: $tier, starting with --context $otherTier"
+    .co --context $otherTier @args
+}
+
 # For wezterm cwd
 # https://wezfurlong.org/wezterm/shell-integration.html#osc-7-on-windows-with-powershell
 function prompt {
