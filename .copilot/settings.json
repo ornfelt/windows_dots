@@ -3,9 +3,15 @@
   "effortLevel": "xhigh",
   "theme": "default",
   "defaultPermissionMode": "allow-all",
+  "statusLine": {
+    "type": "command",
+    "command": "powershell -NoProfile -File ${USERPROFILE}/.copilot/hooks/copilot-statusline.ps1"
+  },
   "footer": {
     "showModelEffort": true,
     "showContextWindow": true,
-    "showYolo": false
-  }
+    "showYolo": false,
+    "showCustom": true
+  },
+  "contextTier": "long_context"
 }
