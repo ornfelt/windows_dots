@@ -8,17 +8,7 @@
 #   cargo run -p authserver -- --<Tab>
 #
 # -s / --service exists on Windows only (trinitycore_rs.zsh has no such option). worldserver takes no
-# args until it is ported; it gets the same ones then.
-
-$trinityCoreRsOptions = @(
-    @{ Short = 'h'; Long = 'help'; Help = 'print usage message' }
-    @{ Short = 'v'; Long = 'version'; Help = 'print version build info' }
-    @{ Short = 'c'; Long = 'config'; Arg = 'config'; Help = 'the configuration file (default authserver.conf)' }
-    @{ Long = 'config-dir'; Arg = 'configdir'; Help = 'the directory with additional config files (default authserver.conf.d)' }
-    @{ Long = 'cd'; Arg = 'configdir'; Help = 'the same as --config-dir' }
-    @{ Short = 'u'; Long = 'update-databases-only'; Help = 'update the databases and stop' }
-    @{ Short = 's'; Long = 'service'; Arg = 'service'; Help = 'Windows service options' }
-)
+# args until it is ported; it gets the same ones then. The server args are in _trinitycore.ps1.
 
 # The workspace's packages: the name in each crates/* and tools/* Cargo.toml
 $trinityCoreRsPackages = {
@@ -64,12 +54,8 @@ Register-CustomCompletion @{
     ProjectDir    = 'dev/rs/trinitycore-rs'
     ProjectMarker = @('crates/authserver/Cargo.toml', 'crates/shared/src/realm/client_build_info.rs')
     RequireRoot   = $true
-    Options       = $trinityCoreRsOptions
-    Values        = @{
-        config    = '<file>'
-        configdir = '<dir>'
-        service   = [ordered]@{ install = 'install the service'; uninstall = 'remove the service'; run = 'run as a service (used by the installed service itself)' }
-    }
+    Options       = $TrinityCoreServerOptions
+    Values        = $TrinityCoreServerValues
     Launchers     = $trinityCoreRsCargo
 }
 Remove-Variable launcher, verb
