@@ -94,13 +94,14 @@ if (-not (Test-Path -Path $weztermSessionManagerDir)) {
 
 # ------------------------------------------------------------
 # Copy WezTerm files: every .lua module in .\wezterm (not recursive) goes to
-# %USERPROFILE%\.wezterm, except session-manager.lua, which lives in its own dir
+# %USERPROFILE%\.wezterm, except session-manager.lua, which lives in its own dir, and
+# wezterm.lua, the new config's main file (it goes to ~/.config/wezterm, not here)
 $sessionManagerFile = ".\wezterm\session-manager.lua"
 
 Copy-Item -Path $sessionManagerFile -Destination $weztermSessionManagerDir -Force
 
 Get-ChildItem -Path ".\wezterm" -Filter "*.lua" -File |
-    Where-Object { $_.Name -ne "session-manager.lua" } |
+    Where-Object { $_.Name -notin "session-manager.lua", "wezterm.lua" } |
     ForEach-Object {
         Copy-Item -Path $_.FullName -Destination $weztermBaseDir -Force
         Write-Host "  $($_.Name)" -ForegroundColor DarkGray

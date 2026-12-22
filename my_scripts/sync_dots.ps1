@@ -75,7 +75,8 @@ if (Test-Path -Path $weztermSourceFile) {
 }
 
 # Sync wezterm lua modules into ~/.wezterm: every .lua file directly in
-# .config/wezterm (not recursive, so wezterm-session-manager/ is left alone)
+# .config/wezterm (not recursive, so wezterm-session-manager/ is left alone),
+# except wezterm.lua, the new config's main file (it goes to ~/.config/wezterm)
 $weztermModulesSourceDir = Join-Path -Path $dotfilesDir -ChildPath "wezterm"
 $weztermModulesTargetDir = Join-Path -Path $userProfileDir -ChildPath ".wezterm"
 
@@ -83,7 +84,8 @@ if (-Not (Test-Path -Path $weztermModulesTargetDir)) {
     New-Item -ItemType Directory -Path $weztermModulesTargetDir | Out-Null
 }
 
-$weztermModuleFiles = @(Get-ChildItem -Path $weztermModulesSourceDir -Filter "*.lua" -File -ErrorAction SilentlyContinue)
+$weztermModuleFiles = @(Get-ChildItem -Path $weztermModulesSourceDir -Filter "*.lua" -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -ne "wezterm.lua" })
 if ($weztermModuleFiles.Count -eq 0) {
     Write-Warn "No wezterm .lua files found in $weztermModulesSourceDir."
 }
