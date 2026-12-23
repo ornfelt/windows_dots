@@ -28,6 +28,8 @@
 #   RequireRoot   $true for an exe with a common name (client, explorer): completed only when
 #                 the project root is found above the typed exe or the cwd, never through
 #                 ProjectDir, so Windows' explorer and other projects' clients keep their Tab
+#   PathOnly      $true for a script with the name of a PowerShell command (gc, help): completed only
+#                 when typed as a path or through an alias of one, so gc itself keeps its Tab
 #   Title         the app's name in help texts (else its first command)
 #   Launchers     the commands that run the app without its exe (_runners.ps1 makes them:
 #                 dotnet run, cargo run, go run, python main.py, a build script). Each is a spec
@@ -46,15 +48,20 @@
 #   Options       @{ Short = 'x'; Long = 'device'; Arg = 'device'; Help = '...' } per option;
 #                 Short or Long may be left out, Arg left out for a flag. Name instead of them:
 #                 a literal option ('-shaders', '-tags'); Prefix: the value in the same word
-#                 ('-p:' for dotnet's -p:Name=value); Repeat = $true: offered again once given
+#                 ('-p:' for dotnet's -p:Name=value); Repeat = $true: offered again once given.
+#                 Aliases = @('--dry-run', '-f'): other names of the option, recognized on the line and
+#                 offered once more than their dashes is typed; Many = $true: takes every bare word
+#                 up to the next option (argparse's nargs='+')
 #   Positional    @{ Arg = 'movie'; Max = 1; ExcludedBy = @('m', 'all') } for bare arguments:
 #                 offered until Max are given or an ExcludedBy option (short or long name) is
-#                 on the line
+#                 on the line. A list of them for arguments that differ: each takes Max bare words
+#                 (1 when left out) in turn, one with an ExcludedBy option on the line none
 #   Values        Arg name -> one of
 #                   [ordered]@{ value = 'help'; ... }   a fixed list
 #                   { param($ctx) ... }                  a helper returning New-CompletionValue
 #                                                        items (or plain strings)
 #                   '<file>' / '<dir>'                   the plain file completion
+#                 A value with Raw = $true goes on the line as it is, without quotes ($true, a,b)
 #                 $ctx holds Root (the project root, $null if none), Cwd, Word (the word being
 #                 completed, without a --long= prefix or an opening quote), Words (the
 #                 arguments before it) and Spec.
@@ -64,10 +71,17 @@
 #                 after it complete with the spec's Options (shared by every subcommand) plus
 #                 its own, its Positional, and the spec's Values plus its own. $ctx.Words are
 #                 then the subcommand's words (its name left out), $ctx.Spec its spec
+#   IgnoreCase    $true for a .ps1 with a param() block: its literal names (Name, Aliases) are
+#                 matched as PowerShell does, in any case and by an unambiguous start (-ext)
+#   Load          { param($spec, $ctx) ... } run before each completion of the command: fills in the
+#                 spec's Options, Values and Positional from the project's source (_ps1args.ps1,
+#                 _pyargs.ps1), through Set-CustomCompletionLoaded and the cache; $false when it cannot
+#                 (no such file): the plain file completion
 #   DefaultSubcommand  the subcommand a line without one is: its options before a subcommand
 #                 is given, its positional values when the first word names no subcommand
 #
-# Short options are case sensitive (-w and -W are different options), as getopt has them.
+# Short options are case sensitive (-w and -W are different options), as getopt has them, but
+# with IgnoreCase.
 #
 # Shared parts for several completion files (as _gfx.ps1: gfx's devices, windows and options)
 # go in other _*.ps1 files: they are loaded first, before the completion files.
@@ -156,18 +170,34 @@ function Resolve-CustomCompletionRoot {
 # getopt's short options are case sensitive, so these lookups are ordinal
 function Initialize-CustomCompletionSpec {
     param([hashtable]$Spec)
-    $byShort = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
-    $byLong = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
-    $byName = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
+    $comparer = if ($Spec.IgnoreCase) { [StringComparer]::OrdinalIgnoreCase } else { [StringComparer]::Ordinal }
+    $byShort = New-Object System.Collections.Hashtable ($comparer)
+    $byLong = New-Object System.Collections.Hashtable ($comparer)
+    $byName = New-Object System.Collections.Hashtable ($comparer)
     foreach ($option in $Spec.Options) {
         if ($option.Short) { $byShort[$option.Short] = $option }
         if ($option.Long) { $byLong[$option.Long] = $option }
         if ($option.Name) { $byName[$option.Name] = $option }
+        foreach ($alias in $option.Aliases) {
+            $byName[$alias] = $option
+            if ($alias.StartsWith('--')) { $byLong[$alias.Substring(2)] = $option }
+        }
     }
     $Spec.ByShort = $byShort
     $Spec.ByLong = $byLong
     $Spec.ByName = $byName
     if (-not $Spec.Values) { $Spec.Values = @{} }
+}
+
+# A Load block's result put in the spec (a hashtable with Options, Values, Positional): the lookups
+# are built once per result, which the cache keeps until the source changes
+function Set-CustomCompletionLoaded {
+    param([hashtable]$Spec, [hashtable]$Loaded)
+    if (-not $Loaded.ByName) {
+        $Loaded.IgnoreCase = $Spec.IgnoreCase
+        Initialize-CustomCompletionSpec $Loaded
+    }
+    foreach ($key in 'Options', 'Values', 'Positional', 'ByShort', 'ByLong', 'ByName') { $Spec[$key] = $Loaded[$key] }
 }
 
 function Register-CustomCompletion {
@@ -225,14 +255,38 @@ function Find-CustomCompletionOption {
     if ($Word -cmatch '^-([^-])$') {
         return @{ Option = $Spec.ByShort[$Matches[1]]; HasValue = $false }
     }
+    if ($Spec.IgnoreCase -and $Word -match '^-[A-Za-z]') {
+        # a param() script: the start of one parameter's name is enough
+        $starts = @($Spec.Options | Where-Object { $_.Name -and $_.Name.StartsWith($Word, [StringComparison]::OrdinalIgnoreCase) })
+        if ($starts.Count -eq 1) { return @{ Option = $starts[0]; HasValue = $false } }
+    }
+    return $null
+}
+
+# The option whose value the next word is: the last word's, or a Many option before the bare words
+function Find-CustomCompletionPending {
+    param($Spec, [string[]]$Words)
+    for ($i = $Words.Count - 1; $i -ge 0; $i--) {
+        $found = Find-CustomCompletionOption $Spec $Words[$i]
+        if ($found) {
+            $pending = $found.Option -and $found.Option.Arg -and -not $found.HasValue
+            if ($pending -and ($i -eq $Words.Count - 1 -or $found.Option.Many)) { return $found.Option }
+            return $null
+        }
+        if ($Words[$i].StartsWith('-')) { return $null }
+    }
     return $null
 }
 
 function Test-CustomCompletionOptionUsed {
-    param([string[]]$Words, $Option)
+    param([string[]]$Words, $Option, [bool]$IgnoreCase)
     if ($Option.Repeat) { return $false }
     foreach ($word in $Words) {
         if ($Option.Name -and $word -ceq $Option.Name) { return $true }
+        if ($Option.Name -and $IgnoreCase -and $word -eq $Option.Name) { return $true }
+        foreach ($alias in $Option.Aliases) {
+            if ($word -ceq $alias -or $word -clike "$alias=*" -or ($IgnoreCase -and $word -eq $alias)) { return $true }
+        }
         if ($Option.Prefix -and $word.StartsWith($Option.Prefix)) { return $true }
         if ($Option.Short -and $word -ceq "-$($Option.Short)") { return $true }
         if ($Option.Long -and ($word -ceq "--$($Option.Long)" -or $word -clike "--$($Option.Long)=*")) { return $true }
@@ -245,16 +299,22 @@ function Test-CustomCompletionOptionUsed {
 function Get-CustomCompletionOptions {
     param($Spec, [string[]]$Words, [string]$Word)
     foreach ($option in $Spec.Options) {
-        if (Test-CustomCompletionOptionUsed $Words $option) { continue }
+        if (Test-CustomCompletionOptionUsed $Words $option ([bool]$Spec.IgnoreCase)) { continue }
         $names = @()
         if ($option.Name) { $names += $option.Name }
         if ($option.Short) { $names += "-$($option.Short)" }
         if ($option.Long) { $names += "--$($option.Long)" }
+        if ($option.Aliases) { $names += $option.Aliases }
         $usage = $names -join ', '
         if ($option.Arg) { $usage += " <$($option.Arg)>" }
         $help = "$usage  $($option.Help)"
-        if ($option.Name -and $option.Name -clike "$Word*") {
+        if ($option.Name -and ($option.Name -clike "$Word*" -or ($Spec.IgnoreCase -and $option.Name -like "$Word*"))) {
             New-CompletionValue $option.Name $help
+        }
+        if ($option.Aliases -and $Word.TrimStart('-')) {
+            foreach ($alias in $option.Aliases) {
+                if ($alias -clike "$Word*") { New-CompletionValue $alias $help }
+            }
         }
         if ($option.Prefix -and $option.Prefix -clike "$Word*") {
             New-CompletionValue $option.Prefix "$($option.Prefix)<$($option.Arg)>  $($option.Help)"
@@ -277,6 +337,10 @@ function Get-CustomCompletionBareWords {
         $found = Find-CustomCompletionOption $Spec $Words[$i]
         if ($found) {
             $skipNext = [bool]($found.Option -and $found.Option.Arg -and -not $found.HasValue)
+            if ($skipNext -and $found.Option.Many) {
+                while ($i + 1 -lt $Words.Count -and -not $Words[$i + 1].StartsWith('-')) { $i++ }
+                $skipNext = $false
+            }
             continue
         }
         if ($Words[$i].StartsWith('-') -and $Words[$i] -ne '-') { continue }   # an option it does not know
@@ -284,14 +348,37 @@ function Get-CustomCompletionBareWords {
     }
 }
 
+# Whether one of a positional argument's ExcludedBy options is on the line
+function Test-CustomCompletionPositionalExcluded {
+    param($Spec, $Positional, [string[]]$Words)
+    foreach ($name in $Positional.ExcludedBy) {
+        $option = if ($Spec.ByShort[$name]) { $Spec.ByShort[$name] } elseif ($Spec.ByLong[$name]) { $Spec.ByLong[$name] } else { $Spec.ByName[$name] }
+        if ($option -and (Test-CustomCompletionOptionUsed $Words $option ([bool]$Spec.IgnoreCase))) { return $true }
+    }
+    return $false
+}
+
+# The Arg name of the positional argument the next bare word is, $null when there is none left
+function Get-CustomCompletionPositionalArg {
+    param($Spec, [string[]]$Words)
+    if ($Spec.Positional -isnot [array]) {
+        if (Test-CustomCompletionPositionalOpen $Spec $Words) { return $Spec.Positional.Arg }
+        return $null
+    }
+    $bare = @(Get-CustomCompletionBareWords $Spec $Words).Count
+    foreach ($positional in $Spec.Positional) {
+        if (Test-CustomCompletionPositionalExcluded $Spec $positional $Words) { continue }
+        $bare -= if ($positional.Max) { $positional.Max } else { 1 }
+        if ($bare -lt 0) { return $positional.Arg }
+    }
+    return $null
+}
+
 # Whether the positional argument is still open: fewer than Max bare arguments, no ExcludedBy option
 function Test-CustomCompletionPositionalOpen {
     param($Spec, [string[]]$Words)
     $positional = $Spec.Positional
-    foreach ($name in $positional.ExcludedBy) {
-        $option = if ($Spec.ByShort[$name]) { $Spec.ByShort[$name] } else { $Spec.ByLong[$name] }
-        if ($option -and (Test-CustomCompletionOptionUsed $Words $option)) { return $false }
-    }
+    if (Test-CustomCompletionPositionalExcluded $Spec $positional $Words) { return $false }
     $bare = @(Get-CustomCompletionBareWords $Spec $Words).Count
     $max = if ($positional.Max) { $positional.Max } else { [int]::MaxValue }
     return $bare -lt $max
@@ -307,9 +394,9 @@ function Get-CustomCompletionSpecValues {
     # what the word is: an option's value (after -x / --long, or in --long=...), an option or a bare argument
     $argName = $null
     $prefix = ''
-    $previous = if ($Words.Count) { Find-CustomCompletionOption $Spec $Words[-1] } else { $null }
-    if ($previous -and $previous.Option -and $previous.Option.Arg -and -not $previous.HasValue) {
-        $argName = $previous.Option.Arg
+    $pending = if ($Words.Count) { Find-CustomCompletionPending $Spec $Words } else { $null }
+    if ($pending -and -not ($pending.Many -and $Word.StartsWith('-'))) {
+        $argName = $pending.Arg
     } elseif ($Word -match '^(--([^=]+)=)(.*)$' -and $Spec.ByLong[$Matches[2]] -and $Spec.ByLong[$Matches[2]].Arg) {
         $argName = $Spec.ByLong[$Matches[2]].Arg
         $prefix = $Matches[1]
@@ -320,8 +407,8 @@ function Get-CustomCompletionSpecValues {
         $prefix = $prefixOption.Prefix
         $Word = $Word.Substring($prefix.Length)
         $ctx.Word = $Word
-    } elseif (-not $Word.StartsWith('-') -and $Spec.Positional -and (Test-CustomCompletionPositionalOpen $Spec $Words)) {
-        $argName = $Spec.Positional.Arg
+    } elseif (-not $Word.StartsWith('-') -and $Spec.Positional) {
+        $argName = Get-CustomCompletionPositionalArg $Spec $Words
     }
 
     if ($argName) {
@@ -410,6 +497,7 @@ function Find-CustomCompletionEntry {
                 return @{ Entry = $entry; Root = (Resolve-CustomCompletionRoot $entry.Spec $starts -MarkersOnly) }
             }
             if (-not $markersOnly -and ($launcher -or $entry.Spec.RequireRoot)) { continue }
+            if (-not $launcher -and $entry.Spec.PathOnly -and $ExeText -notmatch '[\\/]') { continue }
             $root = Resolve-CustomCompletionRoot $entry.Spec $starts -MarkersOnly:$markersOnly
             if ($root -and $launcher -and $launcher.ExeInRoot) {
                 # a project's own script (build.ps1): not another one of the same name
@@ -433,12 +521,13 @@ function Get-CustomCompletionMatches {
     if (-not $parts.Count) { return $null }
     $exeText = $parts[0].Trim('"', "'")
     $entries = Find-CustomCompletionEntries $exeText
-    if (-not $entries) {
-        # an alias (.ioq3 -> my_scripts\ioq3.ps1): its target's completion
-        $alias = Get-Alias -Name $exeText -ErrorAction SilentlyContinue
-        if ($alias -and $alias.Definition) {
+    # an alias (.ioq3 -> my_scripts\ioq3.ps1) runs its target: that one's completion, when it has one
+    $alias = Get-Alias -Name $exeText -ErrorAction Ignore
+    if ($alias -and $alias.Definition) {
+        $targetEntries = Find-CustomCompletionEntries $alias.Definition
+        if ($targetEntries) {
             $exeText = $alias.Definition
-            $entries = Find-CustomCompletionEntries $exeText
+            $entries = $targetEntries
         }
     }
     if (-not $entries -or -not ($global:CustomCompletionAuto -or $global:CustomCompletionForce)) { return $null }
@@ -463,6 +552,7 @@ function Get-CustomCompletionMatches {
     $spec = $found.Entry.Spec
     $launcher = $found.Entry.Launcher
     $ctx = @{ Root = $found.Root; Cwd = $cwd; Word = $word; Words = $words; Spec = $spec }
+    if ($spec.Load -and (& $spec.Load $spec $ctx) -eq $false) { return $null }
 
     if ($launcher) {
         # the launcher's own words, then the app's: after a -- or after the launcher's positional
@@ -495,7 +585,7 @@ function Get-CustomCompletionMatches {
         $text = "$($result.Prefix)$($value.Value)"
         if ($quote) {
             $text = "$quote$text$quote"
-        } elseif ($text -match $CustomCompletionQuoteChars) {
+        } elseif (-not $value.Raw -and $text -match $CustomCompletionQuoteChars) {
             $text = "'" + $text.Replace("'", "''") + "'"
         }
         $help = if ($value.Help) { $value.Help } else { $value.Value }
