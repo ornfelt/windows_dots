@@ -14,6 +14,7 @@
 # or PC_DATASYNC_DIR), jobs.json (the job ids). The launcher is -Named: python's own completion
 # stays for the other scripts of scripts/bg. The .zsh twin reads the same files on Linux.
 
+Import-CustomCompletionFile 'check_connections'   # Get-CheckConnectionsNames
 $pcDatasyncScript = 'pc_datasync.py'
 $pcDatasyncMarkers = @($pcDatasyncScript, 'datasync/items.json')
 $pcDatasyncHddFile = '.pc_datasync/hdd.json'

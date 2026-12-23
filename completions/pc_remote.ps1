@@ -16,6 +16,7 @@
 # The other scripts of scripts/bg (restart_pc_remote, rotate_pc_remote_secrets, pc_tasks,
 # wez_bg_tasks, restart_wez_bg) have no PowerShell file yet; the .zsh twin covers them on Linux.
 
+Import-CustomCompletionFile 'pc_datasync'   # Get-PcDatasyncPcs
 $pcRemoteScript = 'pc_remote.py'
 
 # The scripts' dir: the root found (the cwd or a path on the line), else {my_notes_path}/scripts/bg

@@ -1,8 +1,9 @@
 # Custom tab completions: the shared part.
 #
 # The profile sets $CustomCompletionAuto and $CustomCompletionKey, then dot-sources this file,
-# which loads every other *.ps1 in this dir (one file per project / exe, files starting with _
-# are skipped). A new file of the same shape is picked up by the next shell, nothing else to edit.
+# which knows every other *.ps1 in this dir (one file per project / exe) by an index of the commands
+# they complete and loads a file at the first Tab on one of its commands ("Loading" at the end). A
+# new or changed file is picked up by the next shell, nothing else to edit.
 #
 # $CustomCompletionAuto = $true : Tab completes the registered commands
 # $CustomCompletionAuto = $false: Tab falls back to the plain file completion; only the key
@@ -84,10 +85,25 @@
 # with IgnoreCase.
 #
 # Shared parts for several completion files (as _gfx.ps1: gfx's devices, windows and options)
-# go in other _*.ps1 files: they are loaded first, before the completion files.
+# go in other _*.ps1 files: they are loaded first, before the completion files. A completion file
+# that uses another one's function or variable starts with Import-CustomCompletionFile '<its name>'.
+# The files' functions are global, their variables are not (they live in $CustomCompletionLoad.Module):
+# a closure made in a function sees that function's variables and the global ones, not its file's, so
+# copy a file's variable to a local one for it.
 # Get-CustomCompletionCached keeps a helper's values until the files they come from change.
 
-$global:CustomCompletionSpecs = @{}
+$global:CustomCompletionSpecs = @{}      # command -> its entries, of the loaded files
+# every command -> the files (base names) that complete it; python:foo.py for a launcher's Script
+$global:CustomCompletionCommands = @{}
+$global:CustomCompletionLoad = @{
+    Files        = [ordered]@{}          # base name -> @{ Name; Path; Order; Shared; Commands; Loaded }
+    Module       = [System.Management.Automation.PSModuleInfo]::new($true)
+    Native       = @{}                   # the commands PowerShell calls the completer for
+    Current      = $null                 # the file being loaded
+    Depth        = 0
+    SharedLoaded = $false
+    Failed       = $false
+}
 $global:CustomCompletionCache = @{}
 $global:CustomCompletionForce = $false
 if ($null -eq $CustomCompletionAuto) { $CustomCompletionAuto = $true }
@@ -227,16 +243,46 @@ function Register-CustomCompletion {
         Initialize-CustomCompletionSpec $launcher
         foreach ($command in $launcher.Commands) { $entries += @{ Command = $command; Spec = $Spec; Launcher = $launcher } }
     }
+    $file = $global:CustomCompletionLoad.Current
+    $order = if ($file) { $file.Order } else { [int]::MaxValue }
     foreach ($entry in $entries) {
         # one command, several projects (dotnet, cargo, build, ...): the root found decides
         if (-not $global:CustomCompletionSpecs[$entry.Command]) {
             $global:CustomCompletionSpecs[$entry.Command] = New-Object System.Collections.ArrayList
-            Register-ArgumentCompleter -Native -CommandName $entry.Command -ScriptBlock {
-                param($wordToComplete, $commandAst, $cursorPosition)
-                Invoke-CustomCompletion $wordToComplete $commandAst $cursorPosition
-            }
         }
-        [void]$global:CustomCompletionSpecs[$entry.Command].Add($entry)
+        $key = $entry.Command
+        if ($entry.Launcher -and $entry.Launcher.Script) { $key += ":$($entry.Launcher.Script)" }
+        if ($file) { $file.Commands[$key] = $true }
+        Add-CustomCompletionCommands @($key) $(if ($file) { $file.Name })
+        # in the order of the files, whichever was loaded first
+        $entry.Order = $order
+        $list = $global:CustomCompletionSpecs[$entry.Command]
+        $at = $list.Count
+        while ($at -and $list[$at - 1].Order -gt $order) { $at-- }
+        $list.Insert($at, $entry)
+    }
+}
+
+# Commands (or python:foo.py) of a file, none for one registered by hand in the shell. PowerShell
+# calls the completer for them from here on
+function Add-CustomCompletionCommands {
+    param([string[]]$Commands, [string]$FileName)
+    $byCommand = $global:CustomCompletionCommands
+    $native = $global:CustomCompletionLoad.Native
+    $new = @(foreach ($key in $Commands) {
+        if (-not $byCommand.ContainsKey($key)) { $byCommand[$key] = New-Object System.Collections.ArrayList }
+        if ($FileName -and -not $byCommand[$key].Contains($FileName)) { [void]$byCommand[$key].Add($FileName) }
+        $command = $key.Split(':')[0]
+        if (-not $native.ContainsKey($command)) { $native[$command] = $true; $command }
+    })
+    if ($new.Count) { Register-CustomCompletionNative $new }
+}
+
+function Register-CustomCompletionNative {
+    param([string[]]$Commands)
+    Register-ArgumentCompleter -Native -CommandName $Commands -ScriptBlock {
+        param($wordToComplete, $commandAst, $cursorPosition)
+        Invoke-CustomCompletion $wordToComplete $commandAst $cursorPosition
     }
 }
 
@@ -470,12 +516,17 @@ function Get-CustomCompletionStarts {
     $Cwd
 }
 
-# The entries registered for a typed command: by its file name without, then with its extension
+# The entries registered for a typed command: by its file name without, then with its extension.
+# Loads their files first, a launcher's Script only when it is one of the line's words
 function Find-CustomCompletionEntries {
-    param([string]$ExeText)
-    $entries = $global:CustomCompletionSpecs[[IO.Path]::GetFileNameWithoutExtension($ExeText)]
-    if (-not $entries) { $entries = $global:CustomCompletionSpecs[[IO.Path]::GetFileName($ExeText)] }
-    $entries
+    param([string]$ExeText, [string[]]$Words)
+    foreach ($command in [IO.Path]::GetFileNameWithoutExtension($ExeText), [IO.Path]::GetFileName($ExeText)) {
+        $keys = @($command) + @($Words | Where-Object { $_ -like '*.*' } | ForEach-Object { "$command`:$(($_ -split '[\\/]')[-1])" })
+        $files = @(foreach ($key in $keys) { if ($global:CustomCompletionCommands.ContainsKey($key)) { $global:CustomCompletionCommands[$key] } })
+        if ($files.Count) { Import-CustomCompletionFile $files }
+        $entries = $global:CustomCompletionSpecs[$command]
+        if ($entries) { return $entries }
+    }
 }
 
 # The entry of a command for this line: the first whose project root is found above a start
@@ -520,11 +571,12 @@ function Get-CustomCompletionMatches {
     $parts = @([regex]::Matches($CommandText, '"[^"]*"?|''[^'']*''?|\S+') | ForEach-Object { $_.Value })
     if (-not $parts.Count) { return $null }
     $exeText = $parts[0].Trim('"', "'")
-    $entries = Find-CustomCompletionEntries $exeText
+    $words = @($parts | Select-Object -Skip 1 | ForEach-Object { $_.Trim('"', "'") })
+    $entries = Find-CustomCompletionEntries $exeText $words
     # an alias (.ioq3 -> my_scripts\ioq3.ps1) runs its target: that one's completion, when it has one
     $alias = Get-Alias -Name $exeText -ErrorAction Ignore
     if ($alias -and $alias.Definition) {
-        $targetEntries = Find-CustomCompletionEntries $alias.Definition
+        $targetEntries = Find-CustomCompletionEntries $alias.Definition $words
         if ($targetEntries) {
             $exeText = $alias.Definition
             $entries = $targetEntries
@@ -704,12 +756,94 @@ Set-PSReadLineKeyHandler -Chord $CustomCompletionKey -BriefDescription 'CustomCo
         finally { $global:CustomCompletionForce = $false }
     }
 
-# the shared parts (_*.ps1 but this file) first, then the completion files
-$completionFiles = @(Get-ChildItem -Path $PSScriptRoot -Filter '*.ps1' -File | Sort-Object Name)
-$completionFiles = @($completionFiles | Where-Object { $_.Name -like '_*' -and $_.Name -ne '_lib.ps1' }) +
-    @($completionFiles | Where-Object { $_.Name -notlike '_*' })
-foreach ($completionFile in $completionFiles) {
-    try { . $completionFile.FullName }
-    catch { Write-Warning "completions: $($completionFile.Name) failed to load: $_" }
+# --- Loading ---------------------------------------------------------------------------------------
+# A file takes ~8 ms or more to load, so a shell only reads the index: a stamp of the files in this
+# dir, then a line per file with the commands it completes. With another stamp (a file added, changed
+# or removed) every file is loaded once and the index written again. So the commands a file registers
+# may depend on nothing but the files here (no Test-Path around a Register-CustomCompletion).
+
+$CustomCompletionLibFile = '_lib.ps1'
+$CustomCompletionIndexFile = 'completions_index.txt'   # in %LOCALAPPDATA%\WindowsPowerShell
+
+# Loads completion files (by base name) that are not loaded yet, the shared parts before the first one
+function Import-CustomCompletionFile {
+    param([Parameter(Mandatory)][string[]]$Name)
+    $load = $global:CustomCompletionLoad
+    $files = @(foreach ($one in $Name) { if ($load.Files[$one] -and -not $load.Files[$one].Loaded) { $load.Files[$one] } })
+    if (-not $files.Count) { return }
+    $load.Depth++
+    try {
+        if (-not $load.SharedLoaded) {
+            $load.SharedLoaded = $true
+            Import-CustomCompletionFile @($load.Files.Values | Where-Object { $_.Shared } | ForEach-Object { $_.Name })
+        }
+        foreach ($file in $files) {
+            if ($file.Loaded) { continue }   # by another one of them
+            $file.Loaded = $true
+            $previous = $load.Current
+            $load.Current = $file
+            # in a module, so a Tab never changes the variables of the shell
+            try { . $load.Module { param($CustomCompletionPath) . $CustomCompletionPath } $file.Path }
+            catch {
+                $load.Failed = $true
+                Write-Warning "completions: $($file.Name) failed to load: $_"
+            } finally { $load.Current = $previous }
+        }
+    } finally { $load.Depth-- }
+    if ($load.Depth) { return }
+    # their functions go global: a closure (GetNewClosure) only sees those
+    foreach ($function in & $load.Module { Get-ChildItem -Path function: }) {
+        if ($function.ScriptBlock.Module -eq $load.Module) { Set-Item -Path "function:global:$($function.Name)" -Value $function.ScriptBlock }
+    }
 }
-Remove-Variable completionFile, completionFiles -ErrorAction SilentlyContinue
+
+function Initialize-CustomCompletionFiles {
+    param([string]$Dir)
+    $load = $global:CustomCompletionLoad
+    $found = ([IO.DirectoryInfo]$Dir).GetFiles('*.ps1')
+    [array]::Sort([string[]]@(foreach ($item in $found) { $item.Name }), $found, [StringComparer]::OrdinalIgnoreCase)
+    $stamp = $Dir
+    # the shared parts (_*.ps1 but this file) first, then the completion files
+    foreach ($isShared in $true, $false) {
+        foreach ($item in $found) {
+            if ($item.Name.StartsWith('_') -ne $isShared) { continue }
+            $stamp += "|$($item.Name),$($item.Length),$($item.LastWriteTimeUtc.Ticks)"
+            if ($item.Name -eq $CustomCompletionLibFile) { continue }
+            $name = $item.BaseName
+            $load.Files[$name] = @{
+                Name = $name; Path = $item.FullName; Order = $load.Files.Count; Shared = $isShared; Commands = @{}; Loaded = $false
+            }
+        }
+    }
+
+    $indexDir = [IO.Path]::Combine([Environment]::GetFolderPath('LocalApplicationData'), 'WindowsPowerShell')
+    $indexPath = [IO.Path]::Combine($indexDir, $CustomCompletionIndexFile)
+    $lines = if ([IO.File]::Exists($indexPath)) { try { [IO.File]::ReadAllLines($indexPath) } catch { } }
+    if ($lines -and $lines[0] -ceq $stamp) {
+        $byCommand = $global:CustomCompletionCommands
+        for ($i = 1; $i -lt $lines.Count; $i++) {
+            $name, $keys = $lines[$i].Split("`t")
+            foreach ($key in $keys) {
+                if (-not $byCommand.ContainsKey($key)) { $byCommand[$key] = New-Object System.Collections.ArrayList }
+                [void]$byCommand[$key].Add($name)
+                $load.Native[$key.Split(':')[0]] = $true
+            }
+        }
+        Register-CustomCompletionNative @($load.Native.Keys)
+        return
+    }
+
+    Import-CustomCompletionFile @($load.Files.Keys)
+    if ($load.Failed) { return }   # no index, so the next shell warns again
+    $lines = @($stamp) + @($load.Files.Values | ForEach-Object { (@($_.Name) + @($_.Commands.Keys | Sort-Object)) -join "`t" })
+    $temp = "$indexPath.$PID.tmp"
+    try {
+        # via a temp file, so a shell starting meanwhile never reads a half-written one
+        [void][IO.Directory]::CreateDirectory($indexDir)
+        [IO.File]::WriteAllLines($temp, [string[]]$lines)
+        if ([IO.File]::Exists($indexPath)) { [IO.File]::Replace($temp, $indexPath, [NullString]::Value) } else { [IO.File]::Move($temp, $indexPath) }
+    } catch {
+        try { [IO.File]::Delete($temp) } catch { }
+    }
+}
+Initialize-CustomCompletionFiles $PSScriptRoot

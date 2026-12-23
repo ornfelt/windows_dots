@@ -10,6 +10,7 @@
 #   .help git                       a topic of help_data.json, then a keyword
 #   .search_conf <Tab>              the keys of the config file (never their values)
 
+Import-CustomCompletionFile 'git_scripts'   # $GitCheckTargets
 $ScriptsDir = '{my_notes_path}/scripts'
 $ScriptLines = [ordered]@{ '2' = ''; '5' = ''; '10' = ''; '20' = '' }
 $ScriptTop = [ordered]@{ '5' = ''; '10' = ''; '20' = ''; '50' = '' }

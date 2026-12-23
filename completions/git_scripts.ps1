@@ -72,7 +72,8 @@ $GitExtensionValues = { foreach ($name in $GitExtensions) { New-CompletionValue 
 # A script's table of modes / sources, once: not when one of them is on the line
 function New-GitTableSource {
     param([string]$Script, [string]$Table)
-    { Get-PyTable (Resolve-ScriptPath "$GitScriptsDir/$Script") $Table }.GetNewClosure()
+    $source = "$GitScriptsDir/$Script"
+    { Get-PyTable (Resolve-ScriptPath $source) $Table }.GetNewClosure()
 }
 function Get-GitBareWords { param($Ctx) @(Get-CustomCompletionBareWords $Ctx.Spec $Ctx.Words | ForEach-Object { $Ctx.Words[$_] }) }
 

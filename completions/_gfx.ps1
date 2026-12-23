@@ -11,7 +11,7 @@
 # Only what gfx builds on this OS (its CMakeLists): no d3d / win32 on Linux, no x11 / jkg on Windows.
 # d3d9 and wayland (wl) are commented out of gfx's builds, so they are not offered.
 
-$GfxOnLinux = [bool](Get-Variable IsLinux -ValueOnly -ErrorAction SilentlyContinue)
+$GfxOnLinux = [bool](Get-Variable IsLinux -ValueOnly -ErrorAction Ignore)
 
 # gfx's devices and windows in wow's order (client/app/gfx_backends.c: the first built is the default)
 $GfxDevices = [ordered]@{ gl4 = 'OpenGL 4'; gl3 = 'OpenGL 3' }

@@ -14,6 +14,7 @@
 # file: --file completes paths). The launcher is -Named: python's own completion stays for the
 # other scripts of scripts/bg. The .zsh twin reads ~/Documents/local on Linux.
 
+Import-CustomCompletionFile 'pc_datasync'   # Get-PcDatasyncPcs
 $pcMessageScript = 'pc_message.py'
 
 # This PC's inbox, newest first: the name, its time and size
