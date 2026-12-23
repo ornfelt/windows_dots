@@ -1,6 +1,6 @@
-# run-custom-nvim.ps1: builds, installs and starts my nvim fork ({code_root_dir}/dev/c/neovim,
-# branch fast-start). Windows only (no .sh), so there is no .zsh twin. The shape is described in
-# _lib.ps1; the options mirror the script's param block.
+# run-custom-nvim.ps1: builds, installs and starts my nvim fork ({code_root_dir}/dev/c/neovim, its
+# master). The .zsh twin completes run-custom-nvim.sh, which does not install it; the options are the
+# same ones. The shape is described in _lib.ps1; the options mirror the script's param block.
 #
 #   .\run-custom-nvim.ps1 <Tab>         files for nvim (or, first, the neovim checkout to build)
 #   .\run-custom-nvim.ps1 -<Tab>        the options
