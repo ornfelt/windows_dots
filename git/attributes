@@ -4,7 +4,7 @@
 # Git for Windows has core.autocrlf=true, which checks text files out with CRLF. Shell scripts
 # keep LF instead: the \r breaks them on Linux / WSL and gives a shellcheck error (SC1017) on
 # every line. A repo's own .gitattributes wins over this file. It only applies when git writes a
-# file: one that is already checked out keeps its line endings until then.
+# file: {my_notes_path}/scripts/env/shell_scripts_to_lf.py converts the ones already checked out.
 *.sh          text eol=lf
 *.bash        text eol=lf
 *.zsh         text eol=lf

@@ -1,4 +1,5 @@
-# Single tools of {my_notes_path}/scripts. For now only vim/md_commit_check.py and
+# Single tools of {my_notes_path}/scripts. For now env/shell_scripts_to_lf.py (Windows only, so
+# not in the .zsh twin: LF line endings for the checked out shell scripts), vim/md_commit_check.py and
 # md_commit_stamp.py: the commit stamp at the top of the nvim config's notes
 # (scripts/vim/nvim_mds), one note per lua file of {ps_profile_path}/nvim, and their wrappers
 # wes/wezterm_md_check.py and wezterm_md_stamp.py: the same for the wezterm config
@@ -12,6 +13,7 @@
 #   python md_commit_check.py --rev <Tab>            the recent commits of the nvim config (frozen notes)
 #   python "$env:my_notes_path\scripts\vim\md_commit_stamp.py" --file <Tab>   from any dir
 #   python wezterm_md_check.py --file <Tab>         the lua files of {ps_profile_path}/wezterm
+#   python shell_scripts_to_lf.py -<Tab>            the options (the positional: repos or dirs of them)
 #
 # The launchers are -Named: python's own completion stays for the other scripts of scripts/vim and wes.
 
@@ -104,5 +106,27 @@ foreach ($mdCommitTool in @(
         Options       = @(New-MdCommitOptions $mdCommitSwitchList $mdCommitTool.Config)
         Positional    = @{ Arg = 'dir'; Max = 1; ExcludedBy = @('nvim-dir') }
         Values        = $(if ($mdCommitTool.Config -eq 'wezterm') { $mdCommitWeztermValues } else { $mdCommitNvimValues })
+    }
+}
+
+Register-CustomCompletion @{
+    Commands      = @('shell_scripts_to_lf')
+    ProjectMarker = @('shell_scripts_to_lf.py')
+    Title         = 'shell_scripts_to_lf'
+    Launchers     = @(New-PythonLauncher -Script 'shell_scripts_to_lf.py' -Named)
+    Options       = @(
+        @{ Short = 'h'; Long = 'help'; Help = 'the help' }
+        @{ Short = 'p'; Long = 'path'; Arg = 'dir'; Help = 'a repo or a dir with repos (named form of the positional)'; Repeat = $true }
+        @{ Short = 'n'; Long = 'dry-run'; Help = 'only show what would be converted' }
+        @{ Short = 'v'; Long = 'verbose'; Help = 'list the files, and the repos with nothing to do' }
+        @{ Short = 'j'; Long = 'jobs'; Arg = 'jobs'; Help = 'repos at a time (6 by default)' }
+        @{ Long = 'show-cmd'; Help = 'print the shell commands instead of running them' }
+        @{ Long = 'cmd-shell'; Arg = 'shell'; Help = 'the shell --show-cmd prints for' }
+    )
+    Positional    = @{ Arg = 'dir'; Max = 99 }
+    Values        = @{
+        dir   = '<dir>'
+        jobs  = [ordered]@{ '1' = 'one repo at a time'; '6' = 'the default'; '12' = 'more at a time' }
+        shell = [ordered]@{ powershell = 'the default on Windows'; bash = 'Git Bash' }
     }
 }
