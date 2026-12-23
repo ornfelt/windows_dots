@@ -175,6 +175,20 @@ if (Test-Path -Path $copilotDir) {
 }
 
 # ------------------------------------------------------------
+# Copy my git attributes (shell scripts are checked out with LF) to where git reads the user's
+# own file, normally %USERPROFILE%\.config\git\attributes
+$gitAttributesFile = ".\git\attributes"
+$gitAttributesDest = git var GIT_ATTR_GLOBAL
+
+if (-not $gitAttributesDest) {
+    Write-Host "`ngit doesn't say where its attributes file is (not installed, or too old). Skipping git attributes." -ForegroundColor DarkYellow
+} elseif (Test-Path -Path $gitAttributesFile) {
+    New-Item -ItemType Directory -Path (Split-Path -Path $gitAttributesDest -Parent) -Force | Out-Null
+    Copy-Item -Path $gitAttributesFile -Destination $gitAttributesDest -Force
+    Write-Host "`ngit attributes copied successfully to $gitAttributesDest" -ForegroundColor Cyan
+}
+
+# ------------------------------------------------------------
 # Copy vscode files
 
 $currentDir = Get-Location
