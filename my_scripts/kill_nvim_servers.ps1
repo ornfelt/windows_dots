@@ -17,15 +17,9 @@
     Directory holding the <name>.pid and <name>.lease files.
     Defaults to ~/.wezterm/nvim-servers. Can also be given positionally.
 
-.PARAMETER Scope
-    All      every managed server (default)
-    Pane     only per-pane servers, nvim-wez-<wezterm pid>-<pane id>
-    Pool     only pooled servers, nvim-wez-pool-*
-    Orphans  only per-pane servers whose owning wezterm is no longer running,
-             which is the safe option while you are still using wezterm
-
 .PARAMETER Instance
-    Only servers belonging to this wezterm instance (its process id).
+    Only servers started by this wezterm instance (its process id). They are
+    shared: other panes may use them too.
 
 .PARAMETER Pattern
     Server name prefix to match. Widen it at your own risk.
@@ -42,18 +36,15 @@
 .EXAMPLE
     .\kill_nvim_servers.ps1 -DryRun
 .EXAMPLE
-    .\kill_nvim_servers.ps1 -Scope Orphans -Force
+    .\kill_nvim_servers.ps1 -Force
 .EXAMPLE
-    .\kill_nvim_servers.ps1 -Scope Pool
+    .\kill_nvim_servers.ps1 -Instance 5052
 #>
 
 param(
     [Parameter(Position = 0)]
     [Alias('Dir')]
     [string]$StateDir,
-
-    [ValidateSet('All', 'Pane', 'Pool', 'Orphans')]
-    [string]$Scope = 'All',
 
     [string]$Instance,
 
@@ -78,7 +69,7 @@ if (-not $StateDir) {
 
 Write-InfoAlt "== kill nvim servers =="
 Write-Dim     "   state dir : $StateDir"
-Write-Dim     "   scope     : $Scope$(if ($Instance) { "  instance=$Instance" })"
+if ($Instance) { Write-Dim "   instance  : $Instance" }
 Write-Dim     "   pattern   : $Pattern*"
 Write-Host ''
 
@@ -87,14 +78,10 @@ Write-Host ''
 $procs = @(Get-CimInstance Win32_Process -Filter "Name='nvim.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -and $_.CommandLine -like '*--listen*' })
 
-$live = @(Get-CimInstance Win32_Process -Filter "Name='wezterm-gui.exe'" -ErrorAction SilentlyContinue |
-    ForEach-Object { [string]$_.ProcessId })
-
-# Derived from -Pattern rather than hardcoded, so overriding the prefix still
-# classifies pool vs per-pane servers and still finds the owning instance
-$escaped = [regex]::Escape($Pattern)
-$paneRe = '^' + $escaped + '(\d+)-\d+$'
-$poolRe = '^' + $escaped + 'pool-(\d+)-\d+$'
+# The servers wezterm itself started have its pid in their name (those of the
+# shells' vim have not). Derived from -Pattern rather than hardcoded, so
+# overriding the prefix still finds the instance
+$instanceRe = '^' + [regex]::Escape($Pattern) + 'pool-(\d+)-\d+$'
 
 $servers = @{}
 foreach ($p in $procs) {
@@ -105,22 +92,9 @@ foreach ($p in $procs) {
     if (-not $name.StartsWith($Pattern)) { continue }
 
     if (-not $servers.ContainsKey($name)) {
-        $kind = 'pane'
-        $inst = $null
-        $owned = $true
-        if ($name -like ($Pattern + 'pool-*')) {
-            $kind = 'pool'
-            # Pool servers spawned from lua carry the instance that started
-            # them, so -Instance can select them too; they are still shared
-            if ($name -match $poolRe) { $inst = $Matches[1] }
-        }
-        elseif ($name -match $paneRe) {
-            $inst = $Matches[1]
-            $owned = $live -contains $inst
-        }
+        $inst = if ($name -match $instanceRe) { $Matches[1] } else { $null }
         $servers[$name] = [pscustomobject]@{
-            Name = $name; Kind = $kind; Instance = $inst
-            OwnerAlive = $owned; Pids = @(); Bytes = 0
+            Name = $name; Instance = $inst; Pids = @(); Bytes = 0
         }
     }
     $servers[$name].Pids += [int]$p.ProcessId
@@ -131,14 +105,7 @@ $all = @($servers.Values | Sort-Object Name)
 
 # --- filter ---------------------------------------------------------------
 
-# The @() around the switch matters: a switch that yields a single object
-# unrolls it, and $targets.Count on a bare PSCustomObject is empty
-$targets = @(switch ($Scope) {
-    'Pane'    { $all | Where-Object { $_.Kind -eq 'pane' } }
-    'Pool'    { $all | Where-Object { $_.Kind -eq 'pool' } }
-    'Orphans' { $all | Where-Object { $_.Kind -eq 'pane' -and -not $_.OwnerAlive } }
-    default   { $all }
-})
+$targets = $all
 if ($Instance) {
     $targets = @($targets | Where-Object { $_.Instance -eq $Instance })
 }
@@ -154,16 +121,10 @@ else {
     Write-Info "Found $($all.Count) managed server(s) across $matched process(es):"
     foreach ($s in $all) {
         $mark = if ($targets -contains $s) { '  KILL ' } else { '  keep ' }
-        $owner = switch ($s.Kind) {
-            'pool'  { 'pool (shared)' }
-            default { "instance $($s.Instance) $(if ($s.OwnerAlive) { '(alive)' } else { '(DEAD)' })" }
-        }
+        $starter = if ($s.Instance) { "by wezterm $($s.Instance)" } else { 'by a shell' }
         $line = ('{0}{1,-34} {2,-26} pids={3,-14} {4,6:N0} MB' -f
-            $mark, $s.Name, $owner, ($s.Pids -join ','), ($s.Bytes / 1MB))
-        if ($targets -contains $s) {
-            if ($s.Kind -eq 'pane' -and -not $s.OwnerAlive) { Write-Warn $line } else { Write-Host $line }
-        }
-        else { Write-Dim $line }
+            $mark, $s.Name, $starter, ($s.Pids -join ','), ($s.Bytes / 1MB))
+        if ($targets -contains $s) { Write-Host $line } else { Write-Dim $line }
     }
 }
 

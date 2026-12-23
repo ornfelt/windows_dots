@@ -494,7 +494,7 @@ $VimUseFastFork = ("$env:NVIM_FAST_START".Trim() -notmatch '^(0|off|false|no)$')
 # configured twice here. Attaching a UI to a warm server costs ~60ms instead of
 # the ~2.4s a cold nvim costs with this config.
 #
-#   vim                 attach to this pane's server (or lease a pooled one)
+#   vim                 attach to a free server, started first when there is none
 #   vim file1 file2     the same, opening those files first
 #   nvim                always a plain nvim, never a server
 #
@@ -645,9 +645,9 @@ function Request-NvimServerFromPool {
 
 function Invoke-NvimServer {
     $files = @($args)
-    $mode = $env:WEZ_NVIM_MODE
 
-    if (-not $mode -or $mode -eq 'off' -or -not $env:WEZ_NVIM_DIR) {
+    # wezterm keeps no servers
+    if (-not $env:WEZ_NVIM_DIR) {
         & nvim @files
         return
     }
@@ -655,18 +655,8 @@ function Invoke-NvimServer {
     $name = $null
     $lease = $null
 
-    if ($mode -eq 'pool') {
-        $claim = Request-NvimServerFromPool
-        if ($claim) { $name = $claim.Name; $lease = $claim.Lease }
-    }
-    elseif ($env:WEZTERM_PANE) {
-        $name = "nvim-wez-$($env:WEZ_NVIM_INSTANCE)-$($env:WEZTERM_PANE)"
-        if (-not (Test-NvimServerReady $name)) {
-            # The reconciler may not have caught up with a brand new pane yet
-            Start-NvimServerProcess $name
-        }
-        if (-not (Wait-NvimServer $name $NvimServerWaitMs)) { $name = $null }
-    }
+    $claim = Request-NvimServerFromPool
+    if ($claim) { $name = $claim.Name; $lease = $claim.Lease }
 
     if (-not $name) {
         Write-Host 'vim: no nvim server available, starting a normal nvim' -ForegroundColor Yellow
