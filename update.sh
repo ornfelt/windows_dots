@@ -26,40 +26,12 @@ cp -r "$src"* "$dest"
 write_ok "Neovim files copied successfully from $src to $dest"
 
 # ------------------------------------------------------------
-# Copy WezTerm config
-
-src="./.wezterm.lua"
-dest="$HOME/"
-
-cp "$src" "$dest"
-write_ok "WezTerm config copied successfully from $src to $dest"
-
-# ------------------------------------------------------------
-# Copy additional WezTerm files
+# Copy WezTerm config: its own files only, and ~/.wezterm.lua (which wezterm would read first) moved away
 
 wezterm_dest="$HOME/.config/wezterm"
 
-if [ -d "$wezterm_dest" ]; then
-    write_info "Copying additional WezTerm files..."
-
-    # session-manager.lua goes to its own dir (it is shared with Windows, which
-    # keeps it in %USERPROFILE%\.wezterm\wezterm-session-manager)
-    mkdir -p "$wezterm_dest/wezterm-session-manager"
-    cp "./wezterm/session-manager.lua" "$wezterm_dest/wezterm-session-manager/"
-    echo -e "${DARKGRAY}  wezterm-session-manager/session-manager.lua${RESET}"
-
-    # Every other .lua module in ./wezterm (not recursive)
-    for file in ./wezterm/*.lua; do
-        [ -f "$file" ] || continue
-        [ "$(basename "$file")" = "session-manager.lua" ] && continue
-        cp "$file" "$wezterm_dest/"
-        echo -e "${DARKGRAY}  $(basename "$file")${RESET}"
-    done
-
-    write_ok "WezTerm files copied successfully to $wezterm_dest"
-else
-    write_warn "Skipping additional WezTerm files: $wezterm_dest does not exist."
-fi
+bash ./wezterm/tools/copy_config.sh ./wezterm "$wezterm_dest" &&
+    bash "$wezterm_dest/tools/migrate_old_layout.sh"
 
 # ------------------------------------------------------------
 # Copy Claude hooks
