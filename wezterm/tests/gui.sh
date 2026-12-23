@@ -80,7 +80,8 @@ run_part() ( # <build> <part>, in a subshell: its own traps and exit code
 	with open(os.path.expanduser('~/.wezterm/bg-status.json'), 'w') as handle:
 	    json.dump(state, handle)
 	END
-    cmd=(env -i "PATH=$PATH" "HOME=$home" "XDG_RUNTIME_DIR=$home/run" LANG=C.UTF-8 LIBGL_ALWAYS_SOFTWARE=1
+    # -C: a program that writes in its current dir must not do so in the config's, which reloads every window
+    cmd=(env -i -C "$home" "PATH=$PATH" "HOME=$home" "XDG_RUNTIME_DIR=$home/run" LANG=C.UTF-8 LIBGL_ALWAYS_SOFTWARE=1
         WEZ_NVIM_SERVERS=1 WEZ_BG_TASKS=1 "my_notes_path=$home/notes" "WEZCONF_TEST_OUT=$results" "WEZCONF_TEST_PART=$2")
     gui=("${BUILDS[$1]}" --config-file "$HERE/gui.lua" start --always-new-process)
     if [ -n "$show_cmd" ]; then printf '%q ' "${cmd[@]}" 'DISPLAY=:<n>' "${gui[@]}"; echo; exit; fi
