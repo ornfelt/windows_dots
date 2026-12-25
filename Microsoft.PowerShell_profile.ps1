@@ -464,27 +464,47 @@ function run_vimu {
 Set-Alias -Name vimu -Value run_vimu
 
 # ---------------------------------------------------------------------------
-# Fast start: my nvim fork instead of a server
+# Which nvim `vim` / `vi` run: my fork or the installed one, with or without
+# the servers further down
 #
-# The fork ({code_root_dir}/dev/c/neovim, branch fast-start) starts fast by
-# itself: it keeps the compiled config in one file, and finds the language
-# servers on PATH with far fewer file lookups. With it installed, `vim` / `vi`
-# start it, and no servers are used; `nvim` stays the installed nvim.
+# The fork ({code_root_dir}/dev/c/neovim, its master) starts fast by itself: it
+# keeps the compiled config in one file, and finds the language servers on PATH
+# with far fewer file lookups. Build and install it with its
+#   run-custom-nvim.ps1 -Build -NoRun
+# `nvim` stays the installed nvim.
 #
-# Install it from that branch's checkout, after building it:
-#   cmake --install build --prefix $env:LOCALAPPDATA\nvim-fork
+# Three switches, user environment variables; 0/off/false/no (any case) means
+# off, anything else on. ~/.wezterm/nvim_server.lua reads them too:
+#   NVIM_USE_FORK     on: the fork, or the installed nvim when there is no fork;
+#                     off: the installed nvim. Unset: the same as NVIM_FAST_START
+#   WEZ_NVIM_SERVERS  on: attach to a warm server, which runs that same nvim;
+#                     off: start it directly. Unset: no servers for the fork with
+#                     its fast start, else the hard-coded switch further down
+#   NVIM_FAST_START   the faster start of the fork; the fork itself and the nvim
+#                     config read it. Unset means on
 #
-# NVIM_FAST_START=0 (or off/false/no) goes back to the servers below; the nvim
-# config and ~/.wezterm/nvim_server.lua read the same variable:
-#   setx NVIM_FAST_START 0   (then restart wezterm and the shells)
+#   setx NVIM_USE_FORK 1      (then restart wezterm and the shells)
+#   setx WEZ_NVIM_SERVERS 1
 # ---------------------------------------------------------------------------
 # A shell in nvim's :terminal inherits that nvim's VIMRUNTIME, which breaks the
 # other nvim (the fork and the installed one are different versions)
 if ($env:NVIM) { $env:VIMRUNTIME = $null }
 
+# $null when the variable is unset or blank
+function Get-EnvSwitch([string]$Name) {
+    $value = "$([Environment]::GetEnvironmentVariable($Name))".Trim()
+    if (-not $value) { return $null }
+    return $value -notmatch '^(0|off|false|no)$'
+}
+
 $NvimForkExe = "$env:LOCALAPPDATA\nvim-fork\bin\nvim.exe"
-$VimUseFastFork = ("$env:NVIM_FAST_START".Trim() -notmatch '^(0|off|false|no)$') -and
-    $env:LOCALAPPDATA -and (Test-Path -LiteralPath $NvimForkExe)
+$NvimFastStart = (Get-EnvSwitch 'NVIM_FAST_START') -ne $false
+$VimUseFork = Get-EnvSwitch 'NVIM_USE_FORK'
+if ($null -eq $VimUseFork) { $VimUseFork = $NvimFastStart }
+$VimUseFork = $VimUseFork -and $env:LOCALAPPDATA -and (Test-Path -LiteralPath $NvimForkExe)
+
+# What `vim` / `vi` start, and the servers and their clients run
+$VimExe = if ($VimUseFork) { $NvimForkExe } else { $nvimPath }
 
 # ---------------------------------------------------------------------------
 # Headless nvim servers (wezterm)
@@ -499,19 +519,28 @@ $VimUseFastFork = ("$env:NVIM_FAST_START".Trim() -notmatch '^(0|off|false|no)$')
 #   nvim                always a plain nvim, never a server
 #
 # Falls back to a plain nvim whenever no server can be reached.
+#
+# The fork and the installed nvim have servers of their own, as a client should
+# not attach to another version. After a new build of the fork, kill_nvim_servers
+# ends the ones that still run the old build.
 # ---------------------------------------------------------------------------
 
 # Hard-coded switch: let `vim` attach to a headless server. With this off,
-# `vim` opens a plain nvim exactly like `nvim` does.
+# `vim` starts $VimExe itself.
 $VimUseNvimServer = $true
 
 # One switch for all three sides: WEZ_NVIM_SERVERS overrides the switch above,
 # and ~/.wezterm/nvim_server.lua and .zshrc read the same variable. Unset means
-# "use the switch above"; 0/off/false/no (any case) means off, anything else
+# "use the switch above", but no servers for the fork with its fast start: they
+# would hardly be faster. 0/off/false/no (any case) means off, anything else
 # means on. Set it as a user environment variable so wezterm sees it too:
 #   setx WEZ_NVIM_SERVERS 0   (then restart wezterm and the shells)
-if ($env:WEZ_NVIM_SERVERS) {
-    $VimUseNvimServer = $env:WEZ_NVIM_SERVERS.Trim() -notmatch '^(0|off|false|no)$'
+$NvimServersSwitch = Get-EnvSwitch 'WEZ_NVIM_SERVERS'
+if ($null -ne $NvimServersSwitch) {
+    $VimUseNvimServer = $NvimServersSwitch
+}
+elseif ($VimUseFork -and $NvimFastStart) {
+    $VimUseNvimServer = $false
 }
 
 # Ask the server to :cd here before attaching. Off, so a reused pool server is
@@ -522,6 +551,11 @@ $NvimServerSyncCwd = $true
 
 # How long to wait for a server that is still starting up
 $NvimServerWaitMs = 8000
+
+# How the servers' names begin; what looks for servers of either nvim (wezterm,
+# kill_nvim_servers, the background worker) finds both by the first
+$NvimPoolPrefix = 'nvim-wez-pool-'
+$NvimForkPoolPrefix = "${NvimPoolPrefix}fork-"
 
 function Get-NvimServerAddress([string]$Name) {
     if ($env:OS -eq 'Windows_NT') { return "\\.\pipe\$Name" }
@@ -536,6 +570,13 @@ function Get-NvimServerNames([string]$Prefix) {
     }
     return @(Get-ChildItem -LiteralPath $env:WEZ_NVIM_DIR -Filter "$Prefix*.sock" -ErrorAction SilentlyContinue |
         ForEach-Object { $_.BaseName })
+}
+
+# The servers that run the nvim `vim` uses
+function Get-NvimPoolNames {
+    if ($VimUseFork) { return @(Get-NvimServerNames $NvimForkPoolPrefix) }
+    return @(Get-NvimServerNames $NvimPoolPrefix |
+        Where-Object { -not $_.StartsWith($NvimForkPoolPrefix) })
 }
 
 function Test-NvimServerReady([string]$Name) {
@@ -555,7 +596,8 @@ function Wait-NvimServer([string]$Name, [int]$TimeoutMs) {
 }
 
 function New-NvimServerName {
-    return 'nvim-wez-pool-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+    $prefix = if ($VimUseFork) { $NvimForkPoolPrefix } else { $NvimPoolPrefix }
+    return $prefix + [guid]::NewGuid().ToString('N').Substring(0, 12)
 }
 
 function Start-NvimServerProcess([string]$Name) {
@@ -568,12 +610,12 @@ function Start-NvimServerProcess([string]$Name) {
             "vim.fn.writefile({tostring(vim.fn.getpid())},p) " +
             "vim.api.nvim_create_autocmd('VimLeavePre',{callback=function() vim.fn.delete(p) end})"
     $argLine = '--headless --listen "{0}" --cmd "{1}"' -f $addr, $boot
-    Start-Process -FilePath 'nvim' -ArgumentList $argLine -WindowStyle Hidden
+    Start-Process -FilePath $VimExe -ArgumentList $argLine -WindowStyle Hidden
 }
 
 function Get-NvimServerUiCount([string]$Name) {
     # --headless matters here: without it the client starts a whole TUI
-    $out = & nvim --headless --server (Get-NvimServerAddress $Name) --remote-expr 'len(nvim_list_uis())' 2>$null
+    $out = & $VimExe --headless --server (Get-NvimServerAddress $Name) --remote-expr 'len(nvim_list_uis())' 2>$null
     if ($LASTEXITCODE -ne 0) { return -1 }
     $count = 0
     if ([int]::TryParse((($out | Out-String).Trim()), [ref]$count)) { return $count }
@@ -599,7 +641,7 @@ function Request-NvimServerFromPool {
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
     }
 
-    $names = @(Get-NvimServerNames 'nvim-wez-pool-')
+    $names = @(Get-NvimPoolNames)
     $claim = $null
 
     # A server with no lease file is free without having to ask it
@@ -636,7 +678,7 @@ function Request-NvimServerFromPool {
     # One at a time, so a burst of edits does not start a swarm of them.
     $minFree = 1
     if ($env:WEZ_NVIM_POOL_MIN_FREE) { $minFree = [int]$env:WEZ_NVIM_POOL_MIN_FREE }
-    $free = @(Get-NvimServerNames 'nvim-wez-pool-' |
+    $free = @(Get-NvimPoolNames |
         Where-Object { -not (Test-Path -LiteralPath (Join-Path $dir "$_.lease")) })
     if ($free.Count -le $minFree) { Start-NvimServerProcess (New-NvimServerName) }
 
@@ -648,7 +690,7 @@ function Invoke-NvimServer {
 
     # wezterm keeps no servers
     if (-not $env:WEZ_NVIM_DIR) {
-        & nvim @files
+        & $VimExe @files
         return
     }
 
@@ -660,7 +702,7 @@ function Invoke-NvimServer {
 
     if (-not $name) {
         Write-Host 'vim: no nvim server available, starting a normal nvim' -ForegroundColor Yellow
-        & nvim @files
+        & $VimExe @files
         return
     }
 
@@ -668,32 +710,32 @@ function Invoke-NvimServer {
     try {
         if ($NvimServerSyncCwd) {
             $cwd = ((Get-Location).ProviderPath -replace '\\', '/').Replace("'", "''")
-            & nvim --headless --server $addr --remote-expr "chdir('$cwd')" 2>$null | Out-Null
+            & $VimExe --headless --server $addr --remote-expr "chdir('$cwd')" 2>$null | Out-Null
         }
         if ($files.Count -gt 0) {
             # Made absolute here so they do not depend on the server's own cwd
             $paths = @($files | ForEach-Object {
                 $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($_)
             })
-            & nvim --headless --server $addr --remote @paths 2>$null | Out-Null
+            & $VimExe --headless --server $addr --remote @paths 2>$null | Out-Null
         }
-        & nvim --server $addr --remote-ui
+        & $VimExe --server $addr --remote-ui
     }
     finally {
         if ($lease) { Remove-Item -LiteralPath $lease -Force -ErrorAction SilentlyContinue }
     }
 }
 
-# Overrides the plain `vim` alias set further up; `nvim` and `vi` are left
+# Overrides the plain `vim` / `vi` aliases set further up; `nvim` is left
 # alone, so there is always a way to start an editor without a server
-# (only when nvim is installed, see the hint printed further up otherwise)
-if ($VimUseFastFork) {
-    Set-Alias -Name vim -Value $NvimForkExe
-    Set-Alias -Name vi -Value $NvimForkExe
-}
-elseif ($VimUseNvimServer -and $nvimPath) {
+# (only when an nvim is installed, see the hint printed further up otherwise)
+if ($VimUseNvimServer -and $VimExe) {
     Set-Alias -Name vim -Value Invoke-NvimServer
     Set-Alias -Name vi -Value Invoke-NvimServer
+}
+elseif ($VimUseFork) {
+    Set-Alias -Name vim -Value $NvimForkExe
+    Set-Alias -Name vi -Value $NvimForkExe
 }
 
 function Go-Up {

@@ -99,19 +99,31 @@ if override ~= nil then
   M.enabled = override
 end
 
--- Fast start (windows): with my nvim fork installed, `vim` in the PowerShell
--- profile starts the fork itself, which is fast without a server (branch
--- fast-start of {code_root_dir}/dev/c/neovim). Servers would only sit idle
--- then, so they stay off, whatever the switches above say. NVIM_FAST_START=0
--- (user environment variable, then restart wezterm) or removing the fork
--- brings them back. The profile reads the same variable and the same path.
+-- Which nvim the servers run (windows): my fork ({code_root_dir}/dev/c/neovim)
+-- with NVIM_USE_FORK on, or the installed nvim when it is off or there is no
+-- fork. Unset means the same as NVIM_FAST_START, the switch of the fork's
+-- faster start (unset means on). `vim` in the PowerShell profile picks its nvim
+-- by the same rules, the same variables and the same path: change both together.
+M.fork_switch = 'NVIM_USE_FORK'
 M.fast_start_switch = 'NVIM_FAST_START'
 M.fork_exe = (os.getenv('LOCALAPPDATA') or '') .. '\\nvim-fork\\bin\\nvim.exe'
+M.use_fork = false
 
-if is_windows and env_bool(M.fast_start_switch) ~= false then
-  local fork = io.open(M.fork_exe, 'rb')
+if is_windows then
+  local fast_start = env_bool(M.fast_start_switch) ~= false
+  local wanted = env_bool(M.fork_switch)
+  if wanted == nil then
+    wanted = fast_start
+  end
+  local fork = wanted and io.open(M.fork_exe, 'rb')
   if fork then
     fork:close()
+    M.use_fork = true
+  end
+
+  -- With its fast start the fork hardly needs a server, so there are none
+  -- unless WEZ_NVIM_SERVERS asks for them
+  if M.use_fork and fast_start and override == nil then
     M.enabled = false
   end
 end
@@ -184,6 +196,8 @@ M.log_file = home .. '/wez_nvim_log.txt'
 M.notification_title = 'nvim servers'
 
 local POOL_PREFIX = 'nvim-wez-pool-'
+-- The fork's servers: the shells only attach to those that run their own nvim
+local FORK_POOL_PREFIX = POOL_PREFIX .. 'fork-'
 local NAME_PREFIX = 'nvim-wez-'
 
 -- ---------------------------------------------------------------------------
@@ -224,7 +238,12 @@ end
 local function pool_server_name()
   local seq = (wezterm.GLOBAL.nvim_server_pool_seq or 0) + 1
   wezterm.GLOBAL.nvim_server_pool_seq = seq
-  return POOL_PREFIX .. instance_id() .. '-' .. tostring(seq)
+  return (M.use_fork and FORK_POOL_PREFIX or POOL_PREFIX) .. instance_id() .. '-' .. tostring(seq)
+end
+
+--- Whether a pool server runs the nvim that `vim` uses now
+local function is_own_pool(name)
+  return (name:sub(1, #FORK_POOL_PREFIX) == FORK_POOL_PREFIX) == M.use_fork
 end
 
 --- Windows uses a named pipe, everything else a socket in the state directory.
@@ -345,7 +364,7 @@ local function spawn(name)
     M.state_dir, pidfile)
 
   local ok, err = pcall(wezterm.background_child_process,
-    { 'nvim', '--headless', '--listen', address, '--cmd', bootstrap })
+    { M.use_fork and M.fork_exe or 'nvim', '--headless', '--listen', address, '--cmd', bootstrap })
   if not ok then
     wezterm.log_error('nvim_server: failed to spawn ' .. name .. ': ' .. tostring(err))
     return false
@@ -668,10 +687,15 @@ local function prefill_pool()
     return
   end
 
-  local servers = scan_servers(true)
+  local pool_count = 0
+  for _, server in ipairs(scan_servers(true).pool) do
+    if is_own_pool(server.name) then
+      pool_count = pool_count + 1
+    end
+  end
 
   -- Pool is already large enough.
-  if #servers.pool >= M.pool_size then
+  if pool_count >= M.pool_size then
     wezterm.GLOBAL.nvim_server_prefill_retry_after = nil
     -- Started with a full pool (it outlives wezterm), so this instance is done
     wezterm.GLOBAL.nvim_server_prefilled = true
@@ -688,7 +712,7 @@ local function prefill_pool()
     return
   end
 
-  local missing = M.pool_size - #servers.pool
+  local missing = M.pool_size - pool_count
 
   wezterm.GLOBAL.nvim_server_prefill_retry_after =
     now + M.pool_prefill_timeout_seconds
@@ -916,6 +940,7 @@ local function report_impl(window)
     tostring(M.job_interval_seconds)))
   add(('          orphan_grace_ticks=%d  verify_pids_every_ticks=%d  pool_size=%d  pool_min_free=%d'):format(
     M.orphan_grace_ticks, M.verify_pids_every_ticks, M.pool_size, M.pool_min_free))
+  add(('nvim:     %s'):format(M.use_fork and M.fork_exe or 'the installed one'))
   add(('paths:    state_dir=%s'):format(M.state_dir))
   add(('          log_file=%s'):format(M.log_file))
   add(('          address=%s'):format(address_for('<name>')))
@@ -1012,15 +1037,15 @@ local function report_impl(window)
   table.sort(servers.pool, function(a, b) return a.name < b.name end)
   for _, server in ipairs(servers.pool) do
     local lease = read_lease(server.name)
-    if not lease then
+    if not lease and is_own_pool(server.name) then
       free_pool = free_pool + 1
     end
     table.insert(pool_lines, ('  %-32s pid=%-7s %-16s %s'):format(
       server.name, tostring(server.pid),
       server.alive and 'alive' or 'PID NOT RUNNING',
-      lease and ('in use by ' .. lease) or 'free'))
+      lease and ('in use by ' .. lease) or is_own_pool(server.name) and 'free' or 'of the other nvim'))
   end
-  add(('pool servers: %d total = %d free + %d in use  [shared between instances]'):format(
+  add(('pool servers: %d total = %d free + %d in use or of the other nvim  [shared between instances]'):format(
     #servers.pool, free_pool, #servers.pool - free_pool))
   add(('              prefill %d at startup, `vim` starts one more only when free <= %d'):format(
     M.pool_size, M.pool_min_free))
