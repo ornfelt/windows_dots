@@ -6,6 +6,7 @@
 #   .\target\release\authserver.exe -c <Tab>
 #   .\target\release\mapextractor.exe -e <Tab>
 #   .\target\release\vmap4assembler.exe <Tab>
+#   .\target\release\mmaps_generator.exe --skipLiquid <Tab>
 #   cargo run --release -p <Tab>              the workspace's packages
 #   cargo build -p authserver --features <Tab>   the features of the package on the line (else worldserver's)
 #   cargo run -p authserver -- --<Tab>
@@ -44,7 +45,8 @@ foreach ($launcher in $trinityCoreRsCargo) {
     $launcher.Values.features = $trinityCoreRsFeatures
     $launcher.Values.bin = [ordered]@{
         authserver = 'the auth server'; worldserver = 'the world server'
-        mapextractor = 'maps, dbc and cameras from the client'; vmap4assembler = 'vmaps from the raw vmap data'
+        mapextractor = 'maps, dbc and cameras from the client'; vmap4extractor = 'the raw vmap data from the client'
+        vmap4assembler = 'vmaps from the raw vmap data'; mmaps_generator = 'mmaps from the maps and vmaps'
     }
 }
 # the aliases of .cargo/config.toml: worldserver with fixed features
@@ -100,4 +102,62 @@ Register-CustomCompletion @{
     Options       = @()
     Values        = @{ dir = '<dir>' }
     Positional    = @{ Arg = 'dir'; Max = 2 }   # the raw data dir (Buildings), the vmap dest dir (vmaps)
+}
+
+Register-CustomCompletion @{
+    Title         = 'vmap4extractor (trinitycore-rs)'
+    Commands      = @('vmap4extractor')
+    ProjectMarker = $trinityCoreRsMarkers
+    RequireRoot   = $true
+    Options       = @(
+        @{ Name = '-s'; Help = 'small size, ~500MB less vmap data (the default)' }
+        @{ Name = '-l'; Help = 'large size, ~500MB more vmap data' }
+        @{ Name = '-d'; Arg = 'dir'; Help = 'the client Data dir' }
+        @{ Name = '-?'; Help = 'print the usage' }
+    )
+    Values        = @{ dir = '<dir>' }
+}
+
+# _wow.ps1's maps are the TBC ones
+$trinityCoreRsMaps = [ordered]@{ '571' = 'Northrend' }
+foreach ($id in $WowMapIds.Keys) { $trinityCoreRsMaps[[string]$id] = $WowMapIds[[string]$id] }
+$trinityCoreRsMaps += [ordered]@{
+    '607' = 'Strand of the Ancients'; '628' = 'Isle of Conquest'; '617' = 'Dalaran Arena'; '618' = 'The Ring of Valor'
+    '533' = 'Naxxramas'; '603' = 'Ulduar'; '615' = 'The Obsidian Sanctum'; '616' = 'The Eye of Eternity'
+    '624' = 'Vault of Archavon'; '631' = 'Icecrown Citadel'; '649' = 'Trial of the Crusader'; '724' = 'The Ruby Sanctum'
+}
+Remove-Variable id
+
+# every true / false option takes the word
+Register-CustomCompletion @{
+    Title         = 'mmaps_generator (trinitycore-rs)'
+    Commands      = @('mmaps_generator')
+    ProjectMarker = $trinityCoreRsMarkers
+    RequireRoot   = $true
+    Options       = @(
+        @{ Name = '--maxAngle'; Arg = 'degrees'; Help = 'the steepest walkable slope, 0 to 90 degrees (default 55)' }
+        @{ Name = '--maxAngleNotSteep'; Arg = 'degrees'; Help = 'the steepest slope that is not steep, 0 to 90 degrees (default 55)' }
+        @{ Name = '--threads'; Arg = 'threads'; Help = 'the number of tiles built at once (default the CPU cores)' }
+        @{ Name = '--file'; Arg = 'file'; Help = 'build the tile of this mesh file' }
+        @{ Name = '--tile'; Arg = 'tile'; Help = 'build only this tile of the map given, x,y from 0,0 to 63,63' }
+        @{ Name = '--skipLiquid'; Arg = 'bool'; Help = 'leave the liquids out (default false)' }
+        @{ Name = '--skipContinents'; Arg = 'bool'; Help = 'skip the maps 0, 1, 530 and 571 (default false)' }
+        @{ Name = '--skipJunkMaps'; Arg = 'bool'; Help = 'skip the unused and test maps (default true)' }
+        @{ Name = '--skipBattlegrounds'; Arg = 'bool'; Help = 'skip the battlegrounds (default false)' }
+        @{ Name = '--debugOutput'; Arg = 'bool'; Help = 'write debug files for RecastDemo into meshes (default false)' }
+        @{ Name = '--bigBaseUnit'; Arg = 'bool'; Help = 'a bigger base unit, for a smaller mesh (default false)' }
+        @{ Name = '--silent'; Help = 'no questions and no closing message' }
+        @{ Name = '--offMeshInput'; Arg = 'file'; Help = 'the off mesh connections file' }
+        @{ Name = '--allowDebug'; Help = 'run a debug build anyway (hours)' }
+        @{ Name = '--help'; Help = 'print the readme' }
+        @{ Name = '-?'; Help = 'print the readme' }
+    )
+    Values        = @{
+        degrees = [ordered]@{ '45' = ''; '50' = ''; '55' = 'the default'; '60' = ''; '70' = '' }
+        threads = [ordered]@{ '1' = ''; '2' = ''; '4' = ''; '8' = ''; '16' = '' }
+        file    = '<file>'
+        bool    = [ordered]@{ 'true' = ''; 'false' = '' }
+        map     = $trinityCoreRsMaps
+    }
+    Positional    = @{ Arg = 'map'; Max = 1 }   # the map id (default every map)
 }
