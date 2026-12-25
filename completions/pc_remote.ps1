@@ -131,6 +131,7 @@ Register-CustomCompletion @{
         @{ Long = 'monitor'; Arg = 'monitor'; Help = '--screenshot: what is on it' }
         @{ Long = 'format'; Arg = 'format'; Help = '--screenshot: the image format' }
         @{ Long = 'quality'; Arg = 'quality'; Help = '--screenshot: for webp and jpeg' }
+        @{ Long = 'pointer'; Help = '--screenshot: the mouse pointer drawn in, and where it is' }
         @{ Long = 'peers'; Help = 'the tailnet machines, and which run pc_remote' }
         @{ Short = 'v'; Long = 'verbose'; Help = 'also print every keystroke and wait' }
         @{ Long = 'no-ntfy'; Help = 'do not subscribe to ntfy' }
@@ -180,6 +181,7 @@ Register-CustomCompletion @{
         @{ Long = 'monitor'; Arg = 'monitor'; Help = 'screenshot: what is on it' }
         @{ Long = 'format'; Arg = 'format'; Help = 'screenshot: the image format' }
         @{ Long = 'quality'; Arg = 'quality'; Help = 'screenshot: for webp and jpeg' }
+        @{ Long = 'pointer'; Help = 'screenshot: the mouse pointer drawn in, and where it is' }
         @{ Short = 'o'; Long = 'output'; Arg = 'file'; Help = 'screenshot: the file to write' }
         @{ Long = 'via'; Arg = 'via'; Help = 'the transport' }
         @{ Short = 'w'; Long = 'wait'; Help = 'wait until the action finished' }
