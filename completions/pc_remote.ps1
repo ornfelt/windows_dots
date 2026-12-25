@@ -5,9 +5,12 @@
 #
 #   python pc_remote_send.py <Tab>                       the actions and queries
 #   python pc_remote_send.py key <Tab>                   the keys (KEYS in pc_remote.py)
+#   python pc_remote_send.py key leader_t --leader <Tab> ctrl_a / ctrl_b
+#   python pc_remote_send.py mouse <Tab>                 the moves and clicks (MOUSE_WORDS in pc_remote.py)
 #   python pc_remote_send.py ping --target <Tab>         the PCs of pc_labels.txt
 #   python pc_remote_send.py ping -t lenovo2 --lan <Tab> a LAN address
 #   python pc_remote.py --key <Tab>                      the keys
+#   python pc_remote.py --mouse <Tab>                    the moves and clicks
 #   python pc_remote_lan.py --bind <Tab>                 this PC's LAN addresses
 #   python pc_remote_versions.py <Tab>                   the PCs of pc_labels.txt
 #
@@ -64,6 +67,25 @@ function Get-PcRemoteKeys {
     }
 }
 
+# MOUSE_WORDS = { 'left': (MOUSE_OP_MOVE, 'left'), 'click': (MOUSE_OP_CLICK, MOUSE_BUTTON_LEFT), ... }
+function Get-PcRemoteMouseWords {
+    param($ctx)
+    $root = Get-PcRemoteRoot $ctx
+    if (-not $root) { return }
+    $file = Join-Path $root $pcRemoteScript
+    Get-CustomCompletionCached "pc_remote|mouse|$file" @($file) {
+        $text = [IO.File]::ReadAllText($file)
+        if ($text -notmatch '(?s)\nMOUSE_WORDS = \{(.*?)\n\}') { return }
+        foreach ($m in [regex]::Matches($Matches[1], "'(\w+)': \(MOUSE_OP_(\w+), '?(?:MOUSE_BUTTON_)?(\w+)'?\)")) {
+            New-CompletionValue $m.Groups[1].Value "$($m.Groups[2].Value.ToLower()) $($m.Groups[3].Value.ToLower())"
+        }
+    }
+}
+
+$pcRemoteLeaders = [ordered]@{ ctrl_a = 'Ctrl+A (the default: wezterm on Windows, tmux)'; ctrl_b = 'Ctrl+B (wezterm on Linux)' }
+$pcRemoteSteps = [ordered]@{ '5' = '5 % of the monitor (the default)'; '2' = '2 %'; '10' = '10 %'; '20' = '20 %' }
+$pcRemotePixels = [ordered]@{ '50' = '50 px'; '100' = '100 px'; '200' = '200 px' }
+
 # This PC's private IPv4 addresses (what pc_remote_lan.py can bind), and every interface
 function Get-PcRemoteLanAddresses {
     try {
@@ -101,6 +123,10 @@ Register-CustomCompletion @{
         @{ Short = 't'; Long = 'text'; Arg = 'text'; Help = 'paste this into the focused window (then Enter) and exit' }
         @{ Long = 'no-enter'; Help = '--text: no Enter after it' }
         @{ Short = 'k'; Long = 'key'; Arg = 'key'; Help = 'press one of the keys and exit' }
+        @{ Long = 'leader'; Arg = 'leader'; Help = '--key: the leader of a leader key' }
+        @{ Short = 'm'; Long = 'mouse'; Arg = 'mouse'; Help = 'move the pointer one step, or click, and exit' }
+        @{ Long = 'step'; Arg = 'step'; Help = '--mouse: a step as a share of the monitor (percent)' }
+        @{ Long = 'pixels'; Arg = 'pixels'; Help = '--mouse: a step of exactly this many pixels' }
         @{ Long = 'screenshot'; Arg = 'file'; Help = 'take a screenshot and save it' }
         @{ Long = 'monitor'; Arg = 'monitor'; Help = '--screenshot: what is on it' }
         @{ Long = 'format'; Arg = 'format'; Help = '--screenshot: the image format' }
@@ -120,6 +146,10 @@ Register-CustomCompletion @{
     Values        = @{
         action  = { param($ctx) Get-PcRemoteActions $ctx }
         key     = { param($ctx) Get-PcRemoteKeys $ctx }
+        mouse   = { param($ctx) Get-PcRemoteMouseWords $ctx }
+        leader  = $pcRemoteLeaders
+        step    = $pcRemoteSteps
+        pixels  = $pcRemotePixels
         lines   = [ordered]@{ '50' = '50'; '100' = '100 (the --logs default)'; '500' = '500' }
         text    = [ordered]@{}
         file    = '<file>'
@@ -144,6 +174,9 @@ Register-CustomCompletion @{
         @{ Long = 'lan-name'; Arg = 'text'; Help = '--lan: its computer name (default: its LAN address)' }
         @{ Long = 'no-enter'; Help = 'text: no Enter after it' }
         @{ Short = 'k'; Long = 'key'; Arg = 'key'; Help = 'key: its name (as the value after it)' }
+        @{ Long = 'leader'; Arg = 'leader'; Help = 'key: the leader a leader_* key starts with' }
+        @{ Long = 'step'; Arg = 'step'; Help = 'mouse: a step as a share of the monitor (percent)' }
+        @{ Long = 'pixels'; Arg = 'pixels'; Help = 'mouse: a step of exactly this many pixels' }
         @{ Long = 'monitor'; Arg = 'monitor'; Help = 'screenshot: what is on it' }
         @{ Long = 'format'; Arg = 'format'; Help = 'screenshot: the image format' }
         @{ Long = 'quality'; Arg = 'quality'; Help = 'screenshot: for webp and jpeg' }
@@ -167,14 +200,18 @@ Register-CustomCompletion @{
     Positional    = @{ Arg = 'sendarg'; Max = 2 }
     Values        = @{
         sendaction = { param($ctx) Get-PcRemoteSendActions $ctx }
-        # the action, then the key name (key) or the text (text)
+        # the action, then the key name (key), the move or click (mouse) or the text (text)
         sendarg    = {
             param($ctx)
             $bare = @(Get-CustomCompletionBareWords $ctx.Spec $ctx.Words)
             if ($bare.Count -eq 0) { Get-PcRemoteSendActions $ctx }
             elseif ($ctx.Words[$bare[0]] -eq 'key') { Get-PcRemoteKeys $ctx }
+            elseif ($ctx.Words[$bare[0]] -eq 'mouse') { Get-PcRemoteMouseWords $ctx }
         }
         key        = { param($ctx) Get-PcRemoteKeys $ctx }
+        leader     = $pcRemoteLeaders
+        step       = $pcRemoteSteps
+        pixels     = $pcRemotePixels
         pc         = { param($ctx) Get-PcDatasyncPcs $ctx }
         lan        = [ordered]@{}
         text       = [ordered]@{}
@@ -195,6 +232,7 @@ function Get-PcRemoteSendActions {
     Get-PcRemoteActions $ctx
     New-CompletionValue 'ping' 'is the listener there, over each transport'
     New-CompletionValue 'key' 'press a key'
+    New-CompletionValue 'mouse' 'move the pointer a step, or click'
     New-CompletionValue 'text' 'paste a text, then Enter'
     New-CompletionValue 'status' 'what it is doing'
     New-CompletionValue 'logs' 'the end of its log'
