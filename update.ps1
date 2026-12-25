@@ -47,67 +47,11 @@ Copy-Item -Path ".\.vimrc" -Destination $vimrcDest -Force
 Write-Host "`n'.vimrc' file copied successfully to $vimrcDest" -ForegroundColor Cyan
 
 # ------------------------------------------------------------
-# Copy .wezterm.lua file to home dir
-$weztermDest = [System.Environment]::ExpandEnvironmentVariables("%USERPROFILE%\.wezterm.lua")
+# Copy WezTerm config: its own files only, and ~/.wezterm.lua (which wezterm would read first) moved away
+$weztermDest = Join-Path $env:USERPROFILE ".config\wezterm"
 
-# Copy .wezterm.lua file
-Copy-Item -Path ".\.wezterm.lua" -Destination $weztermDest -Force
-
-Write-Host "`n'.wezterm.lua' file copied successfully to $weztermDest" -ForegroundColor Cyan
-
-# ------------------------------------------------------------
-# Check if the .wezterm/wezterm-session-manager directory exists in %USERPROFILE%
-$weztermDir = [System.Environment]::ExpandEnvironmentVariables("%USERPROFILE%\.wezterm\wezterm-session-manager")
-
-if (-not (Test-Path -Path $weztermDir)) {
-    # Create the directory if it doesn't exist
-    New-Item -Path $weztermDir -ItemType Directory -Force
-
-    Write-Host "`nDirectory '$weztermDir' created successfully" -ForegroundColor Green
-}
-
-# ------------------------------------------------------------
-# Copy files into wezterm-session-manager (old)
-#$myNotesPath = [System.Environment]::ExpandEnvironmentVariables("%my_notes_path%")
-#
-#$sessionManagerFile = Join-Path -Path $myNotesPath -ChildPath "scripts\wes\session-manager.lua"
-##$weztermStateFile = Join-Path -Path $myNotesPath -ChildPath "scripts\wes\wezterm_state_coding.json"
-#
-#Copy-Item -Path $sessionManagerFile -Destination $weztermDir -Force
-##Copy-Item -Path $weztermStateFile -Destination $weztermDir -Force
-#
-#Write-Host "`nFiles copied successfully to '$weztermDir'" -ForegroundColor Cyan
-
-# Ensure WezTerm directories exist
-$weztermBaseDir = Join-Path $env:USERPROFILE ".wezterm"
-$weztermSessionManagerDir = Join-Path $weztermBaseDir "wezterm-session-manager"
-
-if (-not (Test-Path -Path $weztermBaseDir)) {
-    New-Item -Path $weztermBaseDir -ItemType Directory -Force | Out-Null
-    Write-Host "`nDirectory '$weztermBaseDir' created successfully" -ForegroundColor Green
-}
-
-if (-not (Test-Path -Path $weztermSessionManagerDir)) {
-    New-Item -Path $weztermSessionManagerDir -ItemType Directory -Force | Out-Null
-    Write-Host "`nDirectory '$weztermSessionManagerDir' created successfully" -ForegroundColor Green
-}
-
-# ------------------------------------------------------------
-# Copy WezTerm files: every .lua module in .\wezterm (not recursive) goes to
-# %USERPROFILE%\.wezterm, except session-manager.lua, which lives in its own dir, and
-# wezterm.lua, the new config's main file (it goes to ~/.config/wezterm, not here)
-$sessionManagerFile = ".\wezterm\session-manager.lua"
-
-Copy-Item -Path $sessionManagerFile -Destination $weztermSessionManagerDir -Force
-
-Get-ChildItem -Path ".\wezterm" -Filter "*.lua" -File |
-    Where-Object { $_.Name -notin "session-manager.lua", "wezterm.lua" } |
-    ForEach-Object {
-        Copy-Item -Path $_.FullName -Destination $weztermBaseDir -Force
-        Write-Host "  $($_.Name)" -ForegroundColor DarkGray
-    }
-
-Write-Host "`nWezTerm files copied successfully." -ForegroundColor Cyan
+& ".\wezterm\tools\copy_config.ps1" ".\wezterm" $weztermDest
+if ($LASTEXITCODE -eq 0) { & "$weztermDest\tools\migrate_old_layout.ps1" }
 
 # ------------------------------------------------------------
 # Copy Claude files

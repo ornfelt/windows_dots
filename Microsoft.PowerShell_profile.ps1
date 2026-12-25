@@ -474,7 +474,7 @@ Set-Alias -Name vimu -Value run_vimu
 # `nvim` stays the installed nvim.
 #
 # Three switches, user environment variables; 0/off/false/no (any case) means
-# off, anything else on. ~/.wezterm/nvim_server.lua reads them too:
+# off, anything else on. ~/.config/wezterm/lua/wezconf/nvim reads them too:
 #   NVIM_USE_FORK     on: the fork, or the installed nvim when there is no fork;
 #                     off: the installed nvim. Unset: the same as NVIM_FAST_START
 #   WEZ_NVIM_SERVERS  on: attach to a warm server, which runs that same nvim;
@@ -509,7 +509,7 @@ $VimExe = if ($VimUseFork) { $NvimForkExe } else { $nvimPath }
 # ---------------------------------------------------------------------------
 # Headless nvim servers (wezterm)
 #
-# ~/.wezterm/nvim_server.lua keeps `nvim --headless --listen ...` servers warm
+# ~/.config/wezterm/lua/wezconf/nvim keeps `nvim --headless --listen ...` servers warm
 # and tells every pane about them through WEZ_NVIM_*, so nothing has to be
 # configured twice here. Attaching a UI to a warm server costs ~60ms instead of
 # the ~2.4s a cold nvim costs with this config.
@@ -530,7 +530,7 @@ $VimExe = if ($VimUseFork) { $NvimForkExe } else { $nvimPath }
 $VimUseNvimServer = $true
 
 # One switch for all three sides: WEZ_NVIM_SERVERS overrides the switch above,
-# and ~/.wezterm/nvim_server.lua and .zshrc read the same variable. Unset means
+# and ~/.config/wezterm/lua/wezconf/nvim and .zshrc read the same variable. Unset means
 # "use the switch above", but no servers for the fork with its fast start: they
 # would hardly be faster. 0/off/false/no (any case) means off, anything else
 # means on. Set it as a user environment variable so wezterm sees it too:
@@ -604,7 +604,7 @@ function Start-NvimServerProcess([string]$Name) {
     $dir = $env:WEZ_NVIM_DIR
     $addr = Get-NvimServerAddress $Name
     $pidFile = "$dir/$Name.pid"
-    # Same bootstrap as in ~/.wezterm/nvim_server.lua: the server records its
+    # Same bootstrap as in ~/.config/wezterm/lua/wezconf/nvim/servers.lua: the server records its
     # own pid so wezterm can find and kill it later, and removes it on exit
     $boot = "lua local d=[[$dir]] local p=[[$pidFile]] vim.fn.mkdir(d,[[p]]) " +
             "vim.fn.writefile({tostring(vim.fn.getpid())},p) " +

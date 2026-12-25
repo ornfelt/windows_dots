@@ -927,15 +927,15 @@ function Show-Paths-Help {
     Show-PathEntry "vimrc path" $vimrc $Keyword
 
     Show-PathEntry "wezterm config path" `
-        '$Env:userprofile/.wezterm.lua' `
+        '$Env:userprofile/.config/wezterm/wezterm.lua' `
         $Keyword
 
     Show-PathEntry "wezterm session manager path" `
-        '$Env:userprofile/.wezterm/wezterm-session-manager/session-manager.lua' `
+        '$Env:userprofile/.config/wezterm/lua/wezconf/sessions/' `
         $Keyword
 
     Show-PathEntry "wezterm session file" `
-        '$Env:userprofile/.wezterm/wezterm-session-manager/wezterm_state_coding.json' `
+        '$Env:userprofile/.wezterm/sessions/wezterm_state_coding.json' `
         $Keyword
 
     Show-PathEntry "wezterm lua log file" `
