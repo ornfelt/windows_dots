@@ -83,7 +83,7 @@ function Get-PcRemoteMouseWords {
 }
 
 $pcRemoteLeaders = [ordered]@{ ctrl_a = 'Ctrl+A (the default: wezterm on Windows, tmux)'; ctrl_b = 'Ctrl+B (wezterm on Linux)' }
-$pcRemoteSteps = [ordered]@{ '5' = '5 % of the monitor (the default)'; '2' = '2 %'; '10' = '10 %'; '20' = '20 %' }
+$pcRemoteSteps = [ordered]@{ '1' = '1 % of the monitor (the default)'; '2' = '2 %'; '5' = '5 %'; '10' = '10 %'; '20' = '20 %' }
 $pcRemotePixels = [ordered]@{ '50' = '50 px'; '100' = '100 px'; '200' = '200 px' }
 
 # This PC's private IPv4 addresses (what pc_remote_lan.py can bind), and every interface
