@@ -121,8 +121,18 @@ if (Test-Path -Path $copilotDir) {
 # ------------------------------------------------------------
 # Copy my git attributes (shell scripts are checked out with LF) to where git reads the user's
 # own file, normally %USERPROFILE%\.config\git\attributes
+# git var GIT_ATTR_GLOBAL needs git 2.42+; older git reads the same default path, worked out here
+function Get-GitAttributesPath {
+    $path = git var GIT_ATTR_GLOBAL 2>$null
+    if ($path) { return $path }
+    $path = git config --global core.attributesFile
+    if ($path) { return $path }
+    $configHome = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Path $(if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }) ".config" }
+    Join-Path $configHome "git\attributes"
+}
+
 $gitAttributesFile = ".\git\attributes"
-$gitAttributesDest = git var GIT_ATTR_GLOBAL
+$gitAttributesDest = Get-GitAttributesPath
 
 if (-not $gitAttributesDest) {
     Write-Host "`ngit doesn't say where its attributes file is (not installed, or too old). Skipping git attributes." -ForegroundColor DarkYellow
