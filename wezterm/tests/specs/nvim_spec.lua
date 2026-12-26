@@ -4,6 +4,8 @@ local DIR = '/home/tester/.wezterm/nvim-servers/'
 local LOG = '/home/tester/wez_nvim_log.txt'
 local ON = { WEZ_NVIM_SERVERS = '1' }
 local LOCALAPPDATA = 'C:/Users/tester/AppData/Local'
+local WINDOWS_FORK = LOCALAPPDATA .. '/nvim-fork/bin/nvim.exe'
+local LINUX_FORK = '/home/tester/dev/c/neovim/build/bin/nvim'
 local NVIM_PID, OTHER_NVIM_PID, WECTERM_PID, REUSED_PID = 501, 502, 601, 602
 
 --- The config with the servers on, these other settings, and these files in the servers' dir.
@@ -27,7 +29,7 @@ end
 local function started(t)
   local names, others = {}, {}
   for _, call in ipairs(t.shims.take()) do
-    local name = call:match('^background%(%["nvim".-(nvim%-wez%-[%w-]+)')
+    local name = call:match('^background%(%[.-"%-%-listen", ".-(nvim%-wez%-[%w-]+)')
     table.insert(name and names or others, name or call)
   end
   return names, others
@@ -137,6 +139,23 @@ return {
     end,
   },
   {
+    'two windows that are there when wezterm starts fill the pool once',
+    function(t)
+      for _, refill in ipairs({ false, true }) do
+        on(t, 'linux', { nvim_pool_refill = refill, nvim_pool_size = 2 })
+        wezterm.GLOBAL.nvim_pool_filled_at = nil -- a new wezterm each time, not a reload
+        local poll, glob = t.load('nvim').poll, wezterm.glob
+        wezterm.glob = function(pattern)
+          wezterm.glob = glob
+          poll() -- the other window's tick, which goes on while this one waits for the list
+          return glob(pattern)
+        end
+        poll()
+        t.eq(#started(t), 2)
+      end
+    end,
+  },
+  {
     'files of a server that has died go, those of a pid with a new owner too',
     function(t)
       local disk = on(t, 'linux', { nvim_pool_size = 0 }, {
@@ -169,40 +188,115 @@ return {
     end,
   },
   {
-    'Windows: none while the nvim fork is installed, whatever the switch says; NVIM_FAST_START=0 has them back',
+    'Windows: servers or not, and of which nvim, for every way the three switches can be set',
     function(t)
-      local fork = LOCALAPPDATA .. '/nvim-fork/bin/nvim.exe'
+      local UNSET, NONE, INSTALLED, FORK = nil, 'none', 'installed', 'fork'
       for _, case in ipairs({
-        -- the switch, the fork's file, LOCALAPPDATA, how many servers are started
-        { nil, true, true, 0 },
-        { '1', true, true, 0 },
-        { ' ', true, true, 0 },
-        { '0', true, true, 5 },
-        { 'Off', true, true, 5 },
-        { nil, false, true, 5 },
-        { nil, true, false, 5 },
+        -- NVIM_USE_FORK, WEZ_NVIM_SERVERS, NVIM_FAST_START, the servers, those without a fork
+        { UNSET, UNSET, UNSET, NONE, INSTALLED },
+        { UNSET, UNSET, '1', NONE, INSTALLED },
+        { UNSET, UNSET, 'Off', INSTALLED, INSTALLED },
+        { UNSET, '1', UNSET, FORK, INSTALLED },
+        { UNSET, '1', '0', INSTALLED, INSTALLED },
+        { UNSET, '0', UNSET, NONE, NONE },
+        { '1', UNSET, UNSET, NONE, INSTALLED },
+        { '1', UNSET, '0', FORK, INSTALLED },
+        { '1', '1', UNSET, FORK, INSTALLED },
+        { '1', '1', '0', FORK, INSTALLED },
+        { '1', '0', '0', NONE, NONE },
+        { '0', UNSET, UNSET, INSTALLED, INSTALLED },
+        { 'no', '1', '1', INSTALLED, INSTALLED },
+        { '0', '0', UNSET, NONE, NONE },
+        { ' ', ' ', ' ', NONE, INSTALLED },
       }) do
-        local switch, installed, has_dir, count = case[1], case[2], case[3], case[4]
-        t.on('windows', {
+        for _, has_fork in ipairs({ true, false }) do
+          t.on('windows', {
+            NVIM_USE_FORK = case[1],
+            WEZ_NVIM_SERVERS = case[2],
+            NVIM_FAST_START = case[3],
+            LOCALAPPDATA = LOCALAPPDATA,
+          })
+          t.disk(has_fork and { [WINDOWS_FORK] = '' } or {})
+          wezterm.GLOBAL.nvim_pool_filled_at = nil -- a new wezterm each time, not a reload
+          local expected = has_fork and case[4] or not has_fork and case[5]
+          local what = ('%s %s %s, fork: %s'):format(case[1], case[2], case[3], has_fork)
+          t.eq(next(t.load('nvim').env()) ~= nil, expected ~= NONE, what)
+          t.load('nvim').poll()
+          local calls = t.shims.take()
+          t.eq(#calls, expected == NONE and 0 or 5, what)
+          for _, call in ipairs(calls) do
+            local exe, name = call:match('^background%(%["(.-)", "%-%-headless".-(nvim%-wez%-[%w-]+)')
+            t.eq(exe, expected == FORK and WINDOWS_FORK or 'nvim', what)
+            t.eq(name:match('^nvim%-wez%-pool%-fork%-') ~= nil, expected == FORK, what)
+          end
+        end
+      end
+      t.on('windows', { NVIM_USE_FORK = '1' }) -- no LOCALAPPDATA
+      t.disk({})
+      t.eq(t.load('nvim.variant').uses_fork(), false)
+    end,
+  },
+  {
+    'Linux: the build of the fork through the nvimswitch wrapper, plain nvim without one',
+    function(t)
+      local FORK_START = 'background(["env", "NVIM_VARIANT=fork", "nvim", "--headless", '
+      local PLAIN_START = 'background(["nvim", "--headless", '
+      for _, case in ipairs({
+        -- NVIM_USE_FORK, NVIM_FAST_START, the code root, where the build is, how a server is started
+        { '1', '0', nil, LINUX_FORK, FORK_START },
+        { '1', '0', '/code', '/code/dev/c/neovim/build/bin/nvim', FORK_START },
+        { '1', '0', '/code', LINUX_FORK, PLAIN_START },
+        { '1', '0', nil, nil, PLAIN_START },
+        { nil, '1', nil, LINUX_FORK, FORK_START },
+        { '0', '1', nil, LINUX_FORK, PLAIN_START },
+        { nil, nil, nil, LINUX_FORK, PLAIN_START },
+      }) do
+        t.on('linux', {
           WEZ_NVIM_SERVERS = '1',
-          NVIM_FAST_START = switch,
-          LOCALAPPDATA = has_dir and LOCALAPPDATA or nil,
+          NVIM_USE_FORK = case[1],
+          NVIM_FAST_START = case[2],
+          code_root_dir = case[3],
         })
-        t.disk(installed and { [fork] = '' } or {})
+        t.disk({ [DIR:sub(1, -2)] = '', [case[4] or 'x'] = '' })
         wezterm.GLOBAL.nvim_pool_filled_at = nil -- a new wezterm each time, not a reload
-        local what = ('%s, installed: %s, dir: %s'):format(switch, installed, has_dir)
-        t.eq(next(t.load('nvim').env()) ~= nil, count > 0, what)
         t.load('nvim').poll()
-        t.eq(#started(t), count, what)
+        local calls = t.shims.take()
+        t.eq(#calls, 5)
+        t.eq(calls[1]:sub(1, #case[5]), case[5])
       end
     end,
   },
   {
-    'Linux: NVIM_FAST_START is not for wezterm there',
+    'the servers of the other nvim do not count: the pool is filled beside them, LEADER+r says so',
     function(t)
-      t.on('linux', { WEZ_NVIM_SERVERS = '1', NVIM_FAST_START = '1', LOCALAPPDATA = LOCALAPPDATA })
-      t.disk({ [LOCALAPPDATA .. '/nvim-fork/bin/nvim.exe'] = '' })
-      t.eq(t.load('nvim').enabled(), true)
+      t.on('linux', { WEZ_NVIM_SERVERS = '1', NVIM_USE_FORK = '1' })
+      t.shims.parents[NVIM_PID] = { name = 'nvim' }
+      t.shims.parents[OTHER_NVIM_PID] = t.shims.parents[NVIM_PID]
+      local disk = t.disk({
+        [DIR:sub(1, -2)] = '',
+        [LINUX_FORK] = '',
+        [DIR .. 'nvim-wez-pool-a1.pid'] = tostring(NVIM_PID),
+        [DIR .. 'nvim-wez-pool-fork-b2.pid'] = tostring(OTHER_NVIM_PID),
+      })
+      t.load('nvim').poll()
+      t.eq((started(t)), {
+        'nvim-wez-pool-fork-4242-1',
+        'nvim-wez-pool-fork-4242-2',
+        'nvim-wez-pool-fork-4242-3',
+        'nvim-wez-pool-fork-4242-4',
+      })
+      t.shims.new_scene({ tabs = 2 })
+      t.contains(t.press('LEADER+r')[1], '✓ pool: 1 free (min 2), 2 total, 2 panes<')
+      for _, line in ipairs({
+        '  nvim_use_fork      = true  (env NVIM_USE_FORK)\n',
+        'nvim:    the fork\n',
+        'servers, shared by every wezterm: 1 = 1 free + 0 in use\n',
+        '  and 1 of the other nvim (NVIM_USE_FORK)',
+        '  nvim-wez-pool-a1                 pid=501     alive           of the other nvim\n',
+        '  nvim-wez-pool-fork-b2            pid=502     alive           free\n',
+      }) do
+        t.contains(disk[LOG], line)
+      end
     end,
   },
   {
@@ -216,17 +310,17 @@ return {
       local disk = on(t, 'linux', {}, there)
       local before = files_of(disk)
       t.shims.new_scene({ tabs = 2 })
-      t.contains(t.press('LEADER+r')[1], '✓ pool: 1 free (min 2), 2 total, 2 pane(s)<')
+      t.contains(t.press('LEADER+r')[1], '✓ pool: 1 free (min 2), 2 total, 2 panes<')
       local text = disk[LOG]
       for _, line in ipairs({
         '  nvim_servers       = true  (env WEZ_NVIM_SERVERS)\n',
         '  nvim_fast_start    = false (os linux)\n',
-        '  window 0: 2 tab(s)\n    tab 1 (id 1): pane(s) 11\n',
+        '  window 0 (this one): 2 tabs\n    tab 1 (id 1): 1 pane: 11\n',
         'servers, shared by every wezterm: 2 = 1 free + 1 in use\n',
         '  nvim-wez-pool-a1                 pid=501     alive           in use by pid=9 pane=3\n',
         '  nvim-wez-pool-b2                 pid=602     PID NOT RUNNING free\n',
         '  few are free: the next `vim` starts another one\n',
-        '1 server(s) have ended without removing their files',
+        '1 server ended without removing the files',
         '\nresult: pool: 1 free',
       }) do
         t.contains(text, line)
@@ -235,12 +329,32 @@ return {
 
       t.on('linux')
       t.disk({})
-      t.contains(t.press('LEADER+r')[1], '✓ switched off; 2 pane(s)<')
+      t.contains(t.press('LEADER+r')[1], '✓ switched off; 2 panes<')
 
       t.on('windows', { LOCALAPPDATA = LOCALAPPDATA })
-      disk = t.disk({ [LOCALAPPDATA .. '/nvim-fork/bin/nvim.exe'] = '' })
-      t.contains(t.press('LEADER+r')[1], '✓ switched off, vim is the nvim fork; 2 pane(s)<')
-      t.contains(table.concat(disk_texts(disk)), 'the nvim fork is installed')
+      disk = t.disk({ [WINDOWS_FORK] = '' })
+      t.contains(t.press('LEADER+r')[1], '✓ switched off, vim is the nvim fork; 2 panes<')
+      t.contains(table.concat(disk_texts(disk)), 'starts the nvim fork itself')
+    end,
+  },
+  {
+    'LEADER+r counts the panes of its own window, and says how many the others make it',
+    function(t)
+      t.on('linux')
+      local disk = t.disk({})
+      t.shims.new_scene({})
+      t.contains(t.press('LEADER+r')[1], '"switched off; 1 pane"') -- one tab: no status line, so a notification
+
+      local other = t.shims.new_scene({}).mux_window
+      other.window_id = function()
+        return 7
+      end
+      local scene = t.shims.new_scene({ tabs = 2 })
+      table.insert(scene.mux_windows, other)
+      t.contains(t.press('LEADER+r')[1], '✓ switched off; 2 panes (3 in 2 windows)<')
+      t.contains(disk[LOG], '  window 0 (this one): 2 tabs\n')
+      t.contains(disk[LOG], '  window 7: 1 tab\n')
+      t.contains(disk[LOG], '\nresult: switched off; 2 panes (3 in 2 windows)\n')
     end,
   },
   {
@@ -253,7 +367,7 @@ return {
       end
       t.press('LEADER+r')
       t.contains(disk[LOG], 'cannot list the panes: ')
-      t.contains(disk[LOG], '\nresult: pool: 1 free (min 2), 1 total, 0 pane(s)\n')
+      t.contains(disk[LOG], '\nresult: pool: 1 free (min 2), 1 total, panes unknown\n')
     end,
   },
   {

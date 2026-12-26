@@ -63,55 +63,10 @@ if (Test-Path -Path $dotfilesDir) {
     Write-Err "dotfiles directory does not exist."
 }
 
-$weztermSourceFile = Join-Path -Path (Split-Path -Path $dotfilesDir -Parent) -ChildPath ".wezterm.lua"
-$userProfileDir = [System.Environment]::GetFolderPath('UserProfile')
-$weztermTargetFile = Join-Path -Path $userProfileDir -ChildPath ".wezterm.lua"
+# Copy the wezterm config: its own files only, and ~/.wezterm.lua (which wezterm would read first) moved away
+$weztermSourceDir = Join-Path -Path $dotfilesDir -ChildPath "wezterm"
+$weztermTargetDir = Join-Path -Path ([System.Environment]::GetFolderPath('UserProfile')) -ChildPath ".config\wezterm"
 
-if (Test-Path -Path $weztermSourceFile) {
-    Copy-Item -Path $weztermSourceFile -Destination $weztermTargetFile -Force
-    Write-Ok ".wezterm.lua has been copied to $weztermTargetFile."
-} else {
-    Write-Warn ".wezterm.lua file not found in $dotfilesDir."
-}
-
-# Sync wezterm lua modules into ~/.wezterm: every .lua file directly in
-# .config/wezterm (not recursive, so wezterm-session-manager/ is left alone),
-# except wezterm.lua, the new config's main file (it goes to ~/.config/wezterm)
-$weztermModulesSourceDir = Join-Path -Path $dotfilesDir -ChildPath "wezterm"
-$weztermModulesTargetDir = Join-Path -Path $userProfileDir -ChildPath ".wezterm"
-
-if (-Not (Test-Path -Path $weztermModulesTargetDir)) {
-    New-Item -ItemType Directory -Path $weztermModulesTargetDir | Out-Null
-}
-
-$weztermModuleFiles = @(Get-ChildItem -Path $weztermModulesSourceDir -Filter "*.lua" -File -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -ne "wezterm.lua" })
-if ($weztermModuleFiles.Count -eq 0) {
-    Write-Warn "No wezterm .lua files found in $weztermModulesSourceDir."
-}
-
-foreach ($moduleFile in $weztermModuleFiles) {
-    Copy-Item -Path $moduleFile.FullName -Destination $weztermModulesTargetDir -Force
-    Write-Ok "$($moduleFile.Name) has been copied to $weztermModulesTargetDir."
-}
-
-# Sync the session manager's .lua files into ~/.wezterm/wezterm-session-manager
-# (only .lua, so the saved wezterm_state_*.json files there are left alone)
-$sessionManagerDirName = "wezterm-session-manager"
-$sessionManagerSourceDir = Join-Path -Path $weztermModulesSourceDir -ChildPath $sessionManagerDirName
-$sessionManagerTargetDir = Join-Path -Path $weztermModulesTargetDir -ChildPath $sessionManagerDirName
-
-if (-Not (Test-Path -Path $sessionManagerTargetDir)) {
-    New-Item -ItemType Directory -Path $sessionManagerTargetDir | Out-Null
-}
-
-$sessionManagerFiles = @(Get-ChildItem -Path $sessionManagerSourceDir -Filter "*.lua" -File -ErrorAction SilentlyContinue)
-if ($sessionManagerFiles.Count -eq 0) {
-    Write-Warn "No wezterm .lua files found in $sessionManagerSourceDir."
-}
-
-foreach ($sessionManagerFile in $sessionManagerFiles) {
-    Copy-Item -Path $sessionManagerFile.FullName -Destination $sessionManagerTargetDir -Force
-    Write-Ok "$($sessionManagerFile.Name) has been copied to $sessionManagerTargetDir."
-}
+& "$weztermSourceDir\tools\copy_config.ps1" $weztermSourceDir $weztermTargetDir
+if ($LASTEXITCODE -eq 0) { & "$weztermTargetDir\tools\migrate_old_layout.ps1" }
 

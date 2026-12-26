@@ -2,13 +2,16 @@
 # NPCBots: its servers as their exes and through dotnet run / build:
 #
 #   .\artifacts\bin\authserver\release\authserver.exe -c <Tab>
+#   .\artifacts\bin\worldserver\release\worldserver.exe --<Tab>
 #   dotnet run -c Release --project src\Authserver -- --<Tab>
+#   dotnet run -c Release --project src\Worldserver -- -s <Tab>
 #   dotnet build trinitycore-cs.slnx -p:ENABLE_NPCBOTS<Tab>     the build switches (CMake options)
 #   dotnet build <Tab>                                         the projects and the solution
 #
-# The C++ builds and the other ports have an authserver too, so all of it completes only inside
-# this tree (RequireRoot). The server args are in _trinitycore.ps1 (-s / --service is Windows only).
-# worldserver takes no args until the port reaches its Main.cpp; it gets the same ones then.
+# The C++ builds and the other ports have an authserver and a worldserver too, so all of it
+# completes only inside this tree (RequireRoot). The server args are in _trinitycore.ps1 (-s /
+# --service is Windows only); worldserver takes the same ones as authserver (run 107 of the port,
+# its Main.cpp), with worldserver.conf / worldserver.conf.d as the defaults.
 
 $trinityCoreCsSolution = 'trinitycore-cs.slnx'
 $trinityCoreCsMarkers = @($trinityCoreCsSolution, 'src/Authserver/authserver.csproj')
@@ -114,6 +117,26 @@ Register-CustomCompletion @{
     ProjectMarker = @('authserver.csproj', "../../$trinityCoreCsSolution")
     RequireRoot   = $true
     Options       = $TrinityCoreServerOptions
+    Values        = $TrinityCoreServerValues
+    Launchers     = @(New-TrinityCoreCsLaunchers)
+}
+
+# the same two for worldserver (artifacts\bin\worldserver\<configuration>, src\Worldserver)
+Register-CustomCompletion @{
+    Title         = 'worldserver (trinitycore-cs)'
+    Commands      = @('worldserver')
+    ProjectMarker = $trinityCoreCsMarkers
+    RequireRoot   = $true
+    Options       = $TrinityCoreWorldServerOptions
+    Values        = $TrinityCoreServerValues
+}
+
+Register-CustomCompletion @{
+    Title         = 'worldserver (trinitycore-cs)'
+    Commands      = @()
+    ProjectMarker = @('worldserver.csproj', "../../$trinityCoreCsSolution")
+    RequireRoot   = $true
+    Options       = $TrinityCoreWorldServerOptions
     Values        = $TrinityCoreServerValues
     Launchers     = @(New-TrinityCoreCsLaunchers)
 }

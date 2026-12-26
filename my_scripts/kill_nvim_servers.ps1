@@ -6,7 +6,7 @@
 .DESCRIPTION
     Servers are found by looking for running nvim processes whose command line
     contains "--listen <address>" where the address starts with -Pattern
-    (default "nvim-wez-", the prefix used by ~/.wezterm/nvim_server.lua).
+    (default "nvim-wez-", the prefix used by ~/.config/wezterm/lua/wezconf/nvim).
 
     Plain interactive nvim sessions are never touched: they either have no
     --listen at all, or listen on nvim's own "nvim.<pid>.0" address, neither of
@@ -81,7 +81,7 @@ $procs = @(Get-CimInstance Win32_Process -Filter "Name='nvim.exe'" -ErrorAction 
 # The servers wezterm itself started have its pid in their name (those of the
 # shells' vim have not). Derived from -Pattern rather than hardcoded, so
 # overriding the prefix still finds the instance
-$instanceRe = '^' + [regex]::Escape($Pattern) + 'pool-(\d+)-\d+$'
+$instanceRe = '^' + [regex]::Escape($Pattern) + 'pool-(?:fork-)?(\d+)-\d+$'
 
 $servers = @{}
 foreach ($p in $procs) {
