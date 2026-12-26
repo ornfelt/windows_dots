@@ -9,6 +9,7 @@
 #   New-GoLaunchers        go run [-tags ..] . <app args>, go build: the //go:build tags
 #   New-PythonLauncher -Script main.py   python main.py <app args> (python, python3, py)
 #   New-PythonLauncher -Script foo.py -Named   only python ...foo.py <app args>: one script of a dir
+#   New-NodeLauncher -Script foo.js   only node ...foo.js <app args>: one script of a dir
 #   New-ScriptLauncher -Commands build -Options ...   a build script that runs the app after --
 #
 #   Register-CustomCompletion @{ ...; Launchers = @(New-DotnetLaunchers) }
@@ -256,6 +257,22 @@ function New-PythonLauncher {
             script  = $scriptValues
             xoption = [ordered]@{ dev = 'the development mode'; utf8 = 'UTF-8 mode'; importtime = 'print import times' }
         }
+    }
+}
+
+# --- node ----------------------------------------------------------------------------------------
+
+# Only a line that runs a script of that name (node scripts\foo.js): node's own completion stays
+# for the script word and every other script
+function New-NodeLauncher {
+    param([Parameter(Mandatory)][string]$Script)
+    @{
+        Commands   = @('node')
+        Split      = 'Positional'
+        Positional = @{ Arg = 'script'; Max = 1 }
+        Options    = @()
+        Values     = @{}
+        Script     = $Script
     }
 }
 

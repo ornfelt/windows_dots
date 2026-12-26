@@ -1,0 +1,78 @@
+# The scripts of the Android apps in {code_root_dir}/dev/java/my_java/2026. For now geo-quiz-android's
+# (GeoQuest, the phone half of the geo-quiz site): scripts\build_install.ps1, sync_data.py (the site's
+# data bundle into the apk or onto the phone) and push_config.py (the target PCs, port and token onto
+# the phone). The .zsh twin (android_tools.zsh) covers the other apps' scripts on Linux; the
+# completions-sweep adds them here. The shape is described in _lib.ps1; the options are read from each
+# script's own param() block / argparse (_scripts.ps1, cached until the script changes).
+#
+#   scripts\build_install.ps1 -<Tab>            the options (the positional: the project dir)
+#   scripts\build_install.ps1 -Variant <Tab>    debug / release
+#   scripts\build_install.ps1 -Serial <Tab>     the devices of a running adb
+#   python sync_data.py --<Tab>                 --assets, --push, --fixtures, --check, ...
+#   python sync_data.py --serial <Tab>          the devices of a running adb
+#   python push_config.py --via <Tab>           auto / internal / external
+#   python push_config.py --port <Tab>          pc_remote's port
+#
+# PcRemote has a build_install.ps1 and a push_config.py too, with other args: these complete only in a
+# clone of geo-quiz-android (its markers), PcRemote's keep the plain file completion. No helper offers a
+# host address, a PC name or the token.
+
+$geoQuizAppMarker = @('sync_data.py', 'push_config.py', 'scripts/build_install.ps1')
+$geoQuizAppPort = [ordered]@{ '8799' = 'pc_remote''s port' }
+$androidEmulatorSerial = 'emulator-5554'
+
+# -Serial / --serial: the devices of an adb server that runs already (never started for a Tab), else the
+# first emulator's serial
+function Get-AndroidSerials {
+    $adb = Get-Process adb -ErrorAction SilentlyContinue | Where-Object Path | Select-Object -First 1 -ExpandProperty Path
+    $found = @(if ($adb) {
+        & $adb devices -l 2>$null | Select-Object -Skip 1 | ForEach-Object {
+            if ($_ -match '^(\S+)\s+(device|offline|unauthorized)\b(.*)$') {
+                $serial, $state, $rest = $Matches[1], $Matches[2], $Matches[3]
+                $about = if ($rest -match 'model:(\S+)') { "$($Matches[1]) ($state)" } else { $state }
+                New-CompletionValue $serial $about
+            }
+        }
+    })
+    if ($found.Count) { $found } else { New-CompletionValue $androidEmulatorSerial 'the first emulator' }
+}
+
+# One spec per script, its args read from the script in the root found
+function Register-GeoQuizAppScript {
+    param([string]$Source, [hashtable]$Values, [switch]$Python)
+    $name = [IO.Path]::GetFileNameWithoutExtension($Source)
+    $spec = @{
+        Commands      = @($name)
+        ProjectMarker = $geoQuizAppMarker
+        RequireRoot   = $true
+        IgnoreCase    = -not $Python
+        Title         = "geo-quiz-android $name"
+        Source        = $Source
+        SourceInRoot  = $true
+        GivenValues   = $Values
+        GivenHelp     = @{}
+        GivenOptions  = @()
+        Load          = $ScriptSpecLoad
+    }
+    if ($Python) { $spec.Launchers = @(New-PythonLauncher -Script (Split-Path $Source -Leaf) -Named) }
+    Register-CustomCompletion $spec
+}
+
+$serialValues = { Get-AndroidSerials }
+Register-GeoQuizAppScript 'scripts/build_install.ps1' @{
+    Path    = '<dir>'
+    Project = '<dir>'
+    Gradle  = '<file>'
+    Serial  = $serialValues
+}
+Register-GeoQuizAppScript 'sync_data.py' -Python @{
+    site_pos = '<dir>'
+    site     = '<dir>'
+    serial   = $serialValues
+}
+Register-GeoQuizAppScript 'push_config.py' -Python @{
+    pcremote_pos = '<dir>'
+    pcremote     = '<dir>'
+    serial       = $serialValues
+    port         = $geoQuizAppPort
+}

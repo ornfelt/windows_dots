@@ -1,6 +1,7 @@
 # pc_remote ({my_notes_path}/scripts/bg): the listener pc_remote.py, its sender pc_remote_send.py,
 # pc_remote_lan.py (the listener for a PC with neither tailscale nor ntfy, reached through a
-# bridge) and pc_remote_versions.py (does every PC's listener run the latest code). The shape is
+# bridge), pc_remote_versions.py (does every PC's listener run the latest code) and
+# geoquiz_remote.py (the /geoquiz routes' module, run alone it shows what they answer). The shape is
 # described in _lib.ps1; the options mirror each script's build_parser().
 #
 #   python pc_remote_send.py <Tab>                       the actions and queries
@@ -13,6 +14,7 @@
 #   python pc_remote.py --mouse <Tab>                    the moves and clicks
 #   python pc_remote_lan.py --bind <Tab>                 this PC's LAN addresses
 #   python pc_remote_versions.py <Tab>                   the PCs of pc_labels.txt
+#   python geoquiz_remote.py <Tab>                       info / stats (what the /geoquiz routes answer), a dir
 #
 # The actions and keys are read from pc_remote.py (cached until it changes), never from a running
 # listener, and no helper reads a token or topic. The PCs come from pc_datasync.ps1's helper.
@@ -303,5 +305,40 @@ Register-CustomCompletion @{
         text    = [ordered]@{}
         seconds = [ordered]@{ '8' = '8 (the --timeout default)'; '12' = '12 (the --ntfy-wait default)'; '30' = '30' }
         shell   = $pcRemoteShells
+    }
+}
+
+# geoquiz_remote.py's words: the route (its ROUTE_INFO / ROUTE_STATS), then the geo-quiz dir
+function Get-GeoQuizRemoteWords {
+    param($ctx)
+    $root = Get-PcRemoteRoot $ctx
+    $file = if ($root) { Join-Path $root 'geoquiz_remote.py' }
+    $routes = @(if ($file -and (Test-Path -LiteralPath $file)) {
+        Get-CustomCompletionCached "geoquiz_remote|routes|$file" @($file) {
+            foreach ($m in [regex]::Matches([IO.File]::ReadAllText($file), "(?m)^ROUTE_(INFO|STATS) = '(\w+)'")) { $m.Groups[2].Value }
+        }
+    })
+    $about = @{ info = 'what /geoquiz/info answers (the default)'; stats = 'what /geoquiz/stats answers' }
+    if (-not ($ctx.Words | Where-Object { $routes -contains $_ })) {
+        foreach ($route in $routes) { New-CompletionValue $route $about[$route] }
+    }
+    Get-PathValues $ctx.Word -Dirs
+}
+
+Register-CustomCompletion @{
+    Commands      = @('geoquiz_remote')
+    ProjectMarker = @($pcRemoteScript)
+    Title         = 'geoquiz_remote'
+    Launchers     = @(New-PythonLauncher -Script 'geoquiz_remote.py' -Named)
+    Options       = @(
+        $pcRemoteHelp
+        @{ Short = 'c'; Long = 'checkout'; Arg = 'checkout'; Help = 'the geo-quiz dir (default: {code_root_dir}/dev/js/my_js/geo-quiz)' }
+        @{ Long = 'json'; Help = 'print the answer as json' }
+        @{ Short = 'd'; Long = 'debug'; Aliases = @('--show-cmd'); Help = 'print the equivalent shell commands, run nothing' }
+    )
+    Positional    = @{ Arg = 'word'; Max = 2 }
+    Values        = @{
+        word     = { param($ctx) Get-GeoQuizRemoteWords $ctx }
+        checkout = '<dir>'
     }
 }

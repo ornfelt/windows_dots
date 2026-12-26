@@ -18,6 +18,10 @@
 #   -Function a function of the profile that runs it (run_health_check), and so its aliases
 #   -WrapperOnly  only the my_scripts\<name>.ps1, when another line registers the source itself
 #
+# A project's script, found by the project's markers, gets a spec by hand with Load = $ScriptSpecLoad,
+# Source = its path in the project root and SourceInRoot = $true (GivenValues / GivenHelp /
+# GivenOptions as -Values / -Help / -Options): the args of the clone the line is in.
+#
 # A [string[]] parameter's values are completed as a comma separated list. Args whose name says so
 # complete dirs / files. Subparsers are not read: such a script gets a spec by hand.
 #
@@ -378,8 +382,8 @@ function ConvertTo-ScriptSpec {
 # The Load of every script spec: its args, from the cache or read again when the script has changed
 $ScriptSpecLoad = {
     param($spec, $ctx)
-    $file = Resolve-ScriptPath $spec.Source
-    if (-not (Test-Path -LiteralPath $file)) { return $false }
+    $file = if (-not $spec.SourceInRoot) { Resolve-ScriptPath $spec.Source } elseif ($ctx.Root) { Join-Path $ctx.Root $spec.Source }
+    if (-not $file -or -not (Test-Path -LiteralPath $file)) { return $false }
     $loaded = Get-CustomCompletionCached "script-args|$file|$($spec.Title)" @($file) {
         $entries = @(Add-SourceHelp @(if ($file -like '*.py') { Read-PyArgs $file } else { Read-Ps1Args $file }) ([IO.File]::ReadAllText($file)))
         ConvertTo-ScriptSpec $entries $spec.GivenValues $spec.GivenHelp $spec.GivenOptions
