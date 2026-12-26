@@ -1,5 +1,5 @@
 # The WoW server and client scripts in my_scripts: .mangos, .mangos_update, .cmangos_update, .acore,
-# .acore_update, .wow, .wowbot, .mw, .wow_wtf_fix, .wow_wtf_update, .wow_wtf_sync, .playermap, .mpq_server.
+# .acore_update, .tcore, .wow, .wowbot, .mw, .wow_wtf_fix, .wow_wtf_update, .wow_wtf_sync, .playermap, .mpq_server.
 #
 #   .mangos <Tab>                   the vanilla and tbc servers
 #   .wow_wtf_sync classic -f <Tab>  the accounts of that version
@@ -18,6 +18,7 @@ Register-ScriptCompletion -Name acore -Values @{
     Variant   = Join-WordTables $AcoreVariants ([ordered]@{ cs = 'the C# port, then its variant (c#)'; help = 'the help' })
     CsVariant = { param($ctx) if (@($ctx.Words | Where-Object { $_ -in 'cs', 'c#' }).Count) { foreach ($name in $AcoreVariants.Keys) { New-CompletionValue $name $AcoreVariants[$name] } } }
 } -Help @{ Variant = 'the build'; CsVariant = 'cs: the variant of the C# port' }
+Register-WordCompletion -Name tcore -First ([ordered]@{ help = 'the help' })
 Register-WordCompletion -Name acore_update -First ([ordered]@{ skip = 'any word: only pull, do not look for the matching mod-eluna commit' })
 
 Register-WordCompletion -Name wow -First ([ordered]@{ classic = '1.12.1 (c)'; tbc = '2.4.3 (t)'; wotlk = '3.3.5a'; cata = '4.3.4' })
