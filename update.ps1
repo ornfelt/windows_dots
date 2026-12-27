@@ -1,3 +1,14 @@
+# The revision stamp of a dir copied below, for the dots-sync skill (my_scripts\dots_stamp.ps1): one
+# that fails is only a warning, the copies go on
+function Write-DotsStamp([string]$item) {
+    $stamped = $false
+    try {
+        & (Join-Path $PSScriptRoot "my_scripts\dots_stamp.ps1") $item -Repo $PSScriptRoot -How deploy
+        $stamped = $LASTEXITCODE -eq 0
+    } catch { }
+    if (-not $stamped) { Write-Host "[warn] No revision stamp for $item" -ForegroundColor DarkYellow }
+}
+
 # Set nvim source dir
 $src = ".\nvim"
 
@@ -32,6 +43,7 @@ if ($copyFullDir) {
 }
 
 Write-Host "Nvim config files copied successfully from $src to $dest" -ForegroundColor Cyan
+Write-DotsStamp nvim
 
 # ------------------------------------------------------------
 # Copy .vimrc file to h:\ or home dir
@@ -51,7 +63,7 @@ Write-Host "`n'.vimrc' file copied successfully to $vimrcDest" -ForegroundColor 
 $weztermDest = Join-Path $env:USERPROFILE ".config\wezterm"
 
 & ".\wezterm\tools\copy_config.ps1" ".\wezterm" $weztermDest
-if ($LASTEXITCODE -eq 0) { & "$weztermDest\tools\migrate_old_layout.ps1" }
+if ($LASTEXITCODE -eq 0) { & "$weztermDest\tools\migrate_old_layout.ps1"; Write-DotsStamp wezterm }
 
 # ------------------------------------------------------------
 # Copy Claude files
@@ -94,6 +106,7 @@ if (Test-Path -Path $claudeDir) {
     }
 
     Write-Host "`nClaude files copied successfully to '$claudeDir'." -ForegroundColor Cyan
+    Write-DotsStamp claude
 } else {
     Write-Host "`nClaude directory '$claudeDir' does not exist. Skipping Claude files." -ForegroundColor DarkYellow
 }
@@ -114,6 +127,7 @@ if (Test-Path -Path $copilotDir) {
     }
 
     Write-Host "`nCopilot files copied successfully to '$copilotDir'." -ForegroundColor Cyan
+    Write-DotsStamp copilot
 } else {
     Write-Host "`nCopilot directory '$copilotDir' does not exist. Skipping Copilot files." -ForegroundColor DarkYellow
 }
@@ -296,6 +310,7 @@ $sourceLfPath = Join-Path $currentDir "lf"
 if (Test-Path -Path $sourceLfPath) {
     Write-Host "`nCopying files from $sourceLfPath to $lfPath" -ForegroundColor Cyan
     Copy-Item -Path "$sourceLfPath\*" -Destination $lfPath -Recurse -Force
+    Write-DotsStamp lf
 } else {
     Write-Host "`nSource directory $sourceLfPath does not exist. Skipping copy for lf." -ForegroundColor DarkYellow
 }
@@ -314,6 +329,7 @@ $sourceYaziPath = Join-Path $currentDir "yazi"
 if (Test-Path -Path $sourceYaziPath) {
     Write-Host "`nCopying files from $sourceYaziPath to $yaziConfigPath" -ForegroundColor Cyan
     Copy-Item -Path "$sourceYaziPath\*" -Destination $yaziConfigPath -Recurse -Force
+    Write-DotsStamp yazi
 } else {
     Write-Host "`nSource directory $sourceYaziPath does not exist. Skipping copy for yazi." -ForegroundColor DarkYellow
 }

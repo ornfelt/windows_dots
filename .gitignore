@@ -122,3 +122,5 @@ nvim/init_bundle.lua
 # Claude Code's own skills in ~/.claude/skills (claude.ai synced ones, deleted ones), never mine
 .claude/skills/synced/
 .claude/skills/.trash/
+# The revision stamp of an installed dir (my_scripts/dots_stamp.ps1), the PC's own, never the repo's
+.dots-revision

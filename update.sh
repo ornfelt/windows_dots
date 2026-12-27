@@ -14,6 +14,19 @@ write_warn()     { echo -e "${YELLOW}${1}${RESET}"; }
 write_info()     { echo -e "${CYAN}${1}${RESET}"; }
 write_info_alt() { echo -e "${MAGENTA}${1}${RESET}"; }
 
+# The revision stamp of a dir copied below, for the dots-sync skill, by dotfiles' dots_stamp.sh (setup.sh
+# installs it, and it knows this repo too): one that fails is only a warning, the copies go on
+DOTS_STAMP="$HOME/.local/bin/my_scripts/dots_stamp.sh"
+REPO_DIR=$(dirname "$(readlink -f "$0")")
+dots_stamp() {
+    if [ -f "$DOTS_STAMP" ]; then
+        bash "$DOTS_STAMP" --repo "$REPO_DIR" --item "$1" --how deploy || write_warn "No revision stamp for $1"
+    else
+        write_warn "No revision stamp for $1: $DOTS_STAMP is missing"
+    fi
+    return 0
+}
+
 # ------------------------------------------------------------
 # Copy Neovim files
 
@@ -24,6 +37,7 @@ mkdir -p "$dest"
 
 cp -r "$src"* "$dest"
 write_ok "Neovim files copied successfully from $src to $dest"
+dots_stamp nvim
 
 # ------------------------------------------------------------
 # Copy WezTerm config: its own files only, and ~/.wezterm.lua (which wezterm would read first) moved away
@@ -31,6 +45,7 @@ write_ok "Neovim files copied successfully from $src to $dest"
 wezterm_dest="$HOME/.config/wezterm"
 
 bash ./wezterm/tools/copy_config.sh ./wezterm "$wezterm_dest" &&
+    dots_stamp wezterm &&
     bash "$wezterm_dest/tools/migrate_old_layout.sh"
 
 # ------------------------------------------------------------
@@ -49,6 +64,7 @@ if [ -d "$claude_dest" ]; then
         cp "./.claude/keybindings.json" "$claude_dest/"
         write_ok "Claude keybindings copied successfully to $claude_dest/keybindings.json"
     fi
+    dots_stamp claude
 else
     write_warn "Skipping Claude hooks: $claude_dest does not exist."
 fi
@@ -71,6 +87,7 @@ if [ -d "$copilot_dest" ]; then
     fi
 
     write_ok "Copilot files copied successfully to $copilot_dest"
+    dots_stamp copilot
 else
     write_warn "Skipping Copilot files: $copilot_dest does not exist."
 fi
