@@ -26,6 +26,12 @@ dots_stamp() {
     fi
     return 0
 }
+# Before the new stamp of a dir the copy only merges into: the files the repo deleted since the old one
+# go from the PC too (a file this PC changed stays)
+dots_prune() {
+    [ ! -f "$DOTS_STAMP" ] || bash "$DOTS_STAMP" --repo "$REPO_DIR" --item "$1" --prune deploy || write_warn "Nothing pruned for $1"
+    return 0
+}
 
 # ------------------------------------------------------------
 # Copy Neovim files
@@ -35,8 +41,10 @@ dest="$HOME/.config/nvim"
 
 mkdir -p "$dest"
 
-cp -r "$src"* "$dest"
+# "$src". copies the hidden files at its top too, as "$src"* doesn't
+cp -r "$src". "$dest"
 write_ok "Neovim files copied successfully from $src to $dest"
+dots_prune nvim
 dots_stamp nvim
 
 # ------------------------------------------------------------
@@ -64,6 +72,7 @@ if [ -d "$claude_dest" ]; then
         cp "./.claude/keybindings.json" "$claude_dest/"
         write_ok "Claude keybindings copied successfully to $claude_dest/keybindings.json"
     fi
+    dots_prune claude
     dots_stamp claude
 else
     write_warn "Skipping Claude hooks: $claude_dest does not exist."
@@ -87,6 +96,7 @@ if [ -d "$copilot_dest" ]; then
     fi
 
     write_ok "Copilot files copied successfully to $copilot_dest"
+    dots_prune copilot
     dots_stamp copilot
 else
     write_warn "Skipping Copilot files: $copilot_dest does not exist."

@@ -28,6 +28,12 @@
 #   both changed                                 both did (a 3-way merge with the stamp's version as base)
 # Without a usable stamp a file only differs, is only on the PC or only in the repo.
 #
+# -Prune removes what the other side deleted since a usable stamp, by the same labels: deploy (after
+# update.ps1's copy, before the new stamp) each file deleted in repo from the installed dir, collect
+# (after up.ps1's copy into the repo) each file deleted on pc from the repo's working tree, as a plain
+# delete that git status then shows. A file the other side changed is kept, with a warning; dirs it
+# leaves empty go too. Without a usable stamp nothing is pruned.
+#
 # Usage examples:
 # the stamps of this PC:
 #   ./dots_stamp.ps1
@@ -42,6 +48,11 @@
 #   ./dots_stamp.ps1 -Check
 #   ./dots_stamp.ps1 wezterm -Check -Limit 0
 #
+# remove what the other side deleted since the stamp (update.ps1 and up.ps1 do), or only list it:
+#   ./dots_stamp.ps1 claude -Prune deploy
+#   ./dots_stamp.ps1 nvim -Prune collect
+#   ./dots_stamp.ps1 all -Prune deploy -DryRun
+#
 # against another clone of windows_dots (positional or named):
 #   ./dots_stamp.ps1 nvim "$env:code_root_dir\dev\x\windows_dots" -Check
 #   ./dots_stamp.ps1 -Check -Repo C:\scratch\windows_dots
@@ -49,6 +60,7 @@
 # print the PowerShell commands of a run instead of running it:
 #   ./dots_stamp.ps1 nvim -How deploy -ShowCmd
 #   ./dots_stamp.ps1 -Check -ShowCmd
+#   ./dots_stamp.ps1 lf -Prune collect -ShowCmd
 param(
     # the dir: one item, or all of them
     [Parameter(Position = 0)][ValidateSet('all', 'claude', 'copilot', 'wezterm', 'nvim', 'lf', 'yazi')][string]$Item = 'all',
@@ -60,6 +72,11 @@ param(
     [switch]$Show,
     # compare each dir with the repo
     [switch]$Check,
+    # remove what the other side deleted since the stamp: deploy = from the installed dir, what the repo
+    # deleted; collect = from the repo's working tree, what this PC deleted
+    [ValidateSet('deploy', 'collect')][string]$Prune = '',
+    # with -Prune: only list what would go
+    [switch]$DryRun,
     # how many commits and files -Check lists per dir (0 = all)
     [int]$Limit = 20,
     # print the PowerShell commands instead of running them
@@ -79,6 +96,9 @@ $Legend = '# dots-revision: the dotfiles repo commit this dir was last deployed 
 $RepoName = 'windows_dots'
 $RepoMarkers = 'update.ps1', 'Microsoft.PowerShell_profile.ps1' # what a clone of windows_dots has at its top
 $AllItems = 'all'
+# -How's and -Prune's directions
+$Deploy = 'deploy'
+$Collect = 'collect'
 $DateKey = 'date'
 $DateFormat = 'yyyy-MM-ddTHH:mm:sszzz'
 $Yes = 'yes'
@@ -243,9 +263,10 @@ function Write-Limited([string[]]$Lines, [string]$What) {
     if ($shown.Count -lt $Lines.Count) { Write-Dim "    ... $($Lines.Count - $shown.Count) more $What (-Limit 0 lists all)" }
 }
 
-function Test-ItemStamp([string]$Name, $Spec, [string]$Installed, [string]$HeadCommit) {
+# The stamp of an installed dir and whether it is usable: @{ Stamp; Usable; Why }
+function Get-StampState($Spec, [string]$Installed) {
     $stamp = Read-Stamp (Join-Path $Installed $StampFile)
-    $usable = $false
+    $why = ''
     if (-not $stamp) {
         $why = 'no stamp'
     } elseif ($stamp.repo -ne $RepoName) {
@@ -258,40 +279,31 @@ function Test-ItemStamp([string]$Name, $Spec, [string]$Installed, [string]$HeadC
             $why = "$($stamp.commit) is not in this clone (not fetched yet?)"
         } else {
             Invoke-Git merge-base --is-ancestor $stamp.commit HEAD
-            if ($LASTEXITCODE -eq 0) { $usable = $true } else { $why = "$(Get-Short $stamp.commit) is not an ancestor of HEAD (rebased or dropped)" }
+            if ($LASTEXITCODE -ne 0) { $why = "$(Get-Short $stamp.commit) is not an ancestor of HEAD (rebased or dropped)" }
         }
     }
+    @{ Stamp = $stamp; Usable = -not $why; Why = $why }
+}
 
-    if ($stamp) {
-        Write-Host "  stamp   $(Get-Short $stamp.commit) ($($stamp.how) $($stamp.date) on $($stamp.pc), dirty=$($stamp.dirty))"
-    }
-    $headDir = Invoke-Git log -1 --format=%H $EndOfOptions $Spec.Path
-    Write-Host "  HEAD    $(Get-Short $HeadCommit) ($($Spec.Path) last changed in $(if ($headDir) { Get-Short $headDir } else { $Unknown }))"
-    if (Invoke-Git status --porcelain $EndOfOptions $Spec.Path) { Write-Warn "  $($Spec.Path) has uncommitted changes in the repo (compared with HEAD)" }
-
+# The files of an installed dir that differ from HEAD, each @{ Label; Rel; OnPc; InHead; InBase }: who
+# changed it since the stamp commit, or without one only how it differs. $null when there is nothing to
+# compare (said why)
+function Get-ItemDiff($Spec, [string]$Installed, [string]$StampCommit) {
+    $usable = [bool]$StampCommit
     $baseBlobs = $null
-    if ($usable) {
-        $missed = @(Invoke-Git log --oneline "$($stamp.commit)..HEAD" $EndOfOptions $Spec.Path)
-        if ($missed.Count) {
-            Write-Warn "  behind  $($missed.Count) commit(s) of $($Spec.Path) this PC never got:"
-            Write-Limited $missed 'commit(s)'
-        } else {
-            Write-Ok "  usable  no commit of $($Spec.Path) since the stamp"
-        }
-        if ($stamp.dirty -eq $Yes) { Write-Warn "  the stamp was written with uncommitted changes in $($Spec.Path): who changed what may be off" }
-        $baseBlobs = Get-TreeBlobs $stamp.commit $Spec.Path
-    } else {
-        Write-Warn "  no usable stamp, only the diffs below: $why"
-    }
-
+    if ($usable) { $baseBlobs = Get-TreeBlobs $StampCommit $Spec.Path }
     $headBlobs = Get-TreeBlobs HEAD $Spec.Path
     $tops = $null
     if ($Spec.Scope -eq $ScopeTop) {
+        # the entries at the top of the repo path, at HEAD and at the stamp (one the repo dropped since too)
         $tops = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-        foreach ($rel in $headBlobs.Keys) { [void]$tops.Add(($rel -split '/')[0]) }
+        foreach ($blobs in @($headBlobs, $baseBlobs)) {
+            if ($null -eq $blobs) { continue }
+            foreach ($rel in $blobs.Keys) { [void]$tops.Add(($rel -split '/')[0]) }
+        }
         if (-not $tops.Count) {
             Write-Warn "  the repo has no $($Spec.Path) at HEAD: nothing to compare"
-            return
+            return $null
         }
     }
     $installedFiles = Get-InstalledFiles $Installed $tops
@@ -317,45 +329,133 @@ function Test-ItemStamp([string]$Name, $Spec, [string]$Installed, [string]$HeadC
     $raw = Get-FileBlobs $fullPaths -NoFilters
     if ($filtered.Count -ne $hashed.Count -or $raw.Count -ne $hashed.Count) {
         Write-Err "  git hash-object could not read every file of $Installed"
-        return
+        return $null
     }
     $pcBlobs = @{}
     for ($i = 0; $i -lt $hashed.Count; $i++) { $pcBlobs[$hashed[$i]] = @($filtered[$i], $raw[$i]) }
 
-    $found = New-Object System.Collections.Generic.List[string]
+    $entries = New-Object System.Collections.Generic.List[object]
     foreach ($rel in $hashed) {
         $pc = $pcBlobs[$rel]
         $inHead = $headBlobs.ContainsKey($rel)
+        $inBase = $usable -and $baseBlobs.ContainsKey($rel)
         if ($inHead -and $pc -contains $headBlobs[$rel]) { continue }
         if (-not $usable) {
             $label = if ($inHead) { $Labels.Differs } else { $Labels.PcOnly }
-        } elseif (-not $baseBlobs.ContainsKey($rel)) {
+        } elseif (-not $inBase) {
             $label = if ($inHead) { $Labels.BothChanged } else { $Labels.PcNew }
         } else {
             $pcSame = $pc -contains $baseBlobs[$rel]
             $repoSame = $inHead -and $headBlobs[$rel] -eq $baseBlobs[$rel]
             $label = if ($repoSame) { $Labels.PcChanged } elseif ($pcSame) { if ($inHead) { $Labels.RepoChanged } else { $Labels.RepoDeleted } } else { $Labels.BothChanged }
         }
-        $found.Add(('{0,-16} {1}' -f $label, $rel))
+        $entries.Add(@{ Label = $label; Rel = $rel; OnPc = $true; InHead = $inHead; InBase = $inBase })
     }
     foreach ($rel in $headBlobs.Keys) {
         if ($onPc.Contains($rel)) { continue }
+        $inBase = $usable -and $baseBlobs.ContainsKey($rel)
         if (-not $usable) {
             $label = $Labels.RepoOnly
-        } elseif (-not $baseBlobs.ContainsKey($rel)) {
+        } elseif (-not $inBase) {
             $label = $Labels.RepoNew
         } else {
             $label = if ($headBlobs[$rel] -eq $baseBlobs[$rel]) { $Labels.PcDeleted } else { $Labels.BothChanged }
         }
-        $found.Add(('{0,-16} {1}' -f $label, $rel))
+        $entries.Add(@{ Label = $label; Rel = $rel; OnPc = $false; InHead = $true; InBase = $inBase })
+    }
+    , $entries
+}
+
+function Test-ItemStamp([string]$Name, $Spec, [string]$Installed, [string]$HeadCommit) {
+    $state = Get-StampState $Spec $Installed
+    $stamp = $state.Stamp
+    if ($stamp) {
+        Write-Host "  stamp   $(Get-Short $stamp.commit) ($($stamp.how) $($stamp.date) on $($stamp.pc), dirty=$($stamp.dirty))"
+    }
+    $headDir = Invoke-Git log -1 --format=%H $EndOfOptions $Spec.Path
+    Write-Host "  HEAD    $(Get-Short $HeadCommit) ($($Spec.Path) last changed in $(if ($headDir) { Get-Short $headDir } else { $Unknown }))"
+    if (Invoke-Git status --porcelain $EndOfOptions $Spec.Path) { Write-Warn "  $($Spec.Path) has uncommitted changes in the repo (compared with HEAD)" }
+
+    $stampCommit = ''
+    if ($state.Usable) {
+        $missed = @(Invoke-Git log --oneline "$($stamp.commit)..HEAD" $EndOfOptions $Spec.Path)
+        if ($missed.Count) {
+            Write-Warn "  behind  $($missed.Count) commit(s) of $($Spec.Path) this PC never got:"
+            Write-Limited $missed 'commit(s)'
+        } else {
+            Write-Ok "  usable  no commit of $($Spec.Path) since the stamp"
+        }
+        if ($stamp.dirty -eq $Yes) { Write-Warn "  the stamp was written with uncommitted changes in $($Spec.Path): who changed what may be off" }
+        $stampCommit = $stamp.commit
+    } else {
+        Write-Warn "  no usable stamp, only the diffs below: $($state.Why)"
     }
 
-    if ($found.Count) {
-        Write-Warn "  differ  $($found.Count) file(s) from HEAD:"
-        Write-Limited @($found | Sort-Object) 'file(s)'
+    $entries = Get-ItemDiff $Spec $Installed $stampCommit
+    if ($null -eq $entries) { return }
+    if ($entries.Count) {
+        Write-Warn "  differ  $($entries.Count) file(s) from HEAD:"
+        Write-Limited @($entries | ForEach-Object { '{0,-16} {1}' -f $_.Label, $_.Rel } | Sort-Object) 'file(s)'
     } else {
         Write-Ok "  same    as HEAD"
     }
+}
+
+# The dirs a removed file leaves empty, up to the root (which stays)
+function Remove-EmptyParents([string]$File, [string]$Root) {
+    $parent = Split-Path $File
+    while ($parent.Length -gt $Root.Length -and [IO.Directory]::Exists($parent) -and -not [IO.Directory]::GetFileSystemEntries($parent)) {
+        [IO.Directory]::Delete($parent)
+        $parent = Split-Path $parent
+    }
+}
+
+# -Prune: what the other side deleted since a usable stamp, by -Check's labels. deploy: deleted in repo,
+# from the installed dir; collect: deleted on pc, from the repo's working tree (only while the working
+# tree has HEAD's version). Both deleted files are in git's history, at the stamp's commit
+function Invoke-ItemPrune([string]$Name, $Spec, [string]$Installed) {
+    $state = Get-StampState $Spec $Installed
+    if (-not $state.Usable) {
+        Write-Warn "${Name}: no usable stamp ($($state.Why)), nothing pruned"
+        return
+    }
+    $entries = Get-ItemDiff $Spec $Installed $state.Stamp.commit
+    if ($null -eq $entries) { return }
+    $isDeploy = $Prune -eq $Deploy
+    $root = if ($isDeploy) { $Installed } else { Join-Path $script:RepoDir $Spec.Path }
+    $verb = if ($DryRun) { 'would remove' } else { 'removed' }
+    $count = 0
+    foreach ($entry in @($entries | Sort-Object { $_.Rel })) {
+        $rel = $entry.Rel
+        $target = Join-Path $root ($rel -replace '/', '\')
+        if ($isDeploy) {
+            if ($entry.Label -ne $Labels.RepoDeleted) {
+                if ($entry.OnPc -and $entry.InBase -and -not $entry.InHead) { Write-Warn "  kept ${rel}: deleted in the repo, changed on this PC" }
+                continue
+            }
+        } else {
+            if ($entry.Label -ne $Labels.PcDeleted) {
+                if (-not $entry.OnPc -and $entry.InBase) { Write-Warn "  kept ${rel}: deleted on this PC, changed in the repo since the stamp" }
+                continue
+            }
+            # gone from the repo already, there on the PC after all (through a linked dir), or changed in
+            # the working tree: nothing of this PC's to collect
+            if (-not [IO.File]::Exists($target) -or (Test-Path -LiteralPath (Join-Path $Installed ($rel -replace '/', '\')))) { continue }
+            Invoke-Git diff --quiet HEAD $EndOfOptions "$($Spec.Path)/$rel"
+            if ($LASTEXITCODE -ne 0) {
+                Write-Warn "  kept ${rel}: deleted on this PC, changed in the repo's working tree"
+                continue
+            }
+        }
+        if (-not $DryRun) {
+            Remove-Item -LiteralPath $target -Force
+            Remove-EmptyParents $target $root
+        }
+        Write-Host "  $verb $rel ($($entry.Label))"
+        $count++
+    }
+    $where = if ($isDeploy) { $Installed } else { "$($Spec.Path) in $($script:RepoDir)" }
+    if ($count) { Write-Ok "${Name}: $verb $count file(s) from $where" } else { Write-Dim "${Name}: nothing to prune in $where" }
 }
 
 # --- -ShowCmd ------------------------------------------------------------------------------------
@@ -405,6 +505,25 @@ function Show-Commands([string[]]$Names) {
             foreach ($pair in $pairs) {
                 Write-Host "git diff --no-index --name-status $(ConvertTo-Quoted $pair[0]) $(ConvertTo-Quoted $pair[1])   # the stamp and what the repo ignores are left out by the script"
             }
+        } elseif ($Prune) {
+            $prefix = "$($spec.Path)/"
+            $remove = if ($DryRun) { '"would remove $path"' } else { 'Remove-Item -LiteralPath $file; "removed $path"' }
+            Write-Host "`$commit = (@(Get-Content -LiteralPath $file) -match '^commit=') -replace '^commit='"
+            Write-Host "git -C `$repo merge-base --is-ancestor `$commit HEAD   # a usable stamp (the script also checks repo= and dir=)"
+            Write-Host "if (`$LASTEXITCODE -eq 0) {"
+            if ($Prune -eq $Deploy) {
+                Write-Host "    foreach (`$path in @(git -C `$repo -c core.quotePath=false diff --name-only --no-renames --diff-filter=D `$commit HEAD -- $path)) {"
+                Write-Host "        `$file = Join-Path $(ConvertTo-Quoted $installed) (`$path.Substring($($prefix.Length)) -replace '/', '\')"
+                Write-Host "        if ((Test-Path -LiteralPath `$file) -and (git -C `$repo hash-object `$file) -eq (git -C `$repo rev-parse `"`${commit}:`$path`")) { $remove }"
+            } else {
+                Write-Host "    `$changed = @(git -C `$repo -c core.quotePath=false diff --name-only --no-renames `$commit HEAD -- $path)"
+                Write-Host "    foreach (`$path in @(git -C `$repo -c core.quotePath=false ls-tree -r --name-only `$commit -- $path)) {"
+                Write-Host "        `$file = Join-Path `$repo (`$path -replace '/', '\')"
+                Write-Host "        if (`$changed -contains `$path -or (Test-Path -LiteralPath (Join-Path $(ConvertTo-Quoted $installed) (`$path.Substring($($prefix.Length)) -replace '/', '\'))) -or -not (Test-Path -LiteralPath `$file)) { continue }"
+                Write-Host "        git -C `$repo diff --quiet HEAD -- `$path; if (`$LASTEXITCODE -eq 0) { $remove }"
+            }
+            Write-Host "    }   # the script also leaves out what the repo ignores, warns of what it keeps and removes the dirs this empties"
+            Write-Host "}"
         } else {
             Write-Host "Get-Content -LiteralPath $file"
         }
@@ -419,9 +538,13 @@ foreach ($key in $PSBoundParameters.Keys) {
     $script:MyArgs += if ($value -is [switch]) { "-$key" } else { "-$key $(ConvertTo-Quoted "$value")" }
 }
 
-$actions = @(@($How, $Show, $Check) | Where-Object { $_ }).Count
+$actions = @(@($How, $Show, $Check, $Prune) | Where-Object { $_ }).Count
 if ($actions -gt 1) {
-    Write-Err "Give one of -How, -Show and -Check (see -Help)"
+    Write-Err "Give one of -How, -Show, -Check and -Prune (see -Help)"
+    exit $ExitError
+}
+if ($DryRun -and -not $Prune) {
+    Write-Err "-DryRun goes with -Prune (see -Help)"
     exit $ExitError
 }
 if (-not $actions) { $Show = [switch]$true }
@@ -471,6 +594,8 @@ try {
         } elseif ($Check) {
             Write-InfoAlt "${name}: $installed <-> $($spec.Path) in $($script:RepoDir)"
             Test-ItemStamp $name $spec $installed $headCommit
+        } elseif ($Prune) {
+            Invoke-ItemPrune $name $spec $installed
         } else {
             Show-ItemStamp $name $installed
         }

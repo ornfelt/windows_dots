@@ -7,6 +7,17 @@ function Write-Err     ([string]$m) { Write-Host $m -ForegroundColor Red }
 function Write-Warn    ([string]$m) { Write-Host $m -ForegroundColor DarkYellow }
 function Write-Info    ([string]$m) { Write-Host $m -ForegroundColor Cyan }
 
+# A dir installed here from dotfiles no longer comes from windows_dots: its revision stamp
+# (my_scripts\dots_stamp.ps1) would name the wrong repo, so it goes and dots-sync goes by the diffs
+$dotsRevisionFile = ".dots-revision"
+function Remove-DotsStamp([string]$dir) {
+    $stampFile = Join-Path -Path $dir -ChildPath $dotsRevisionFile
+    if (Test-Path -LiteralPath $stampFile) {
+        Remove-Item -LiteralPath $stampFile -Force
+        Write-Info "Removed the revision stamp in ${dir}: it comes from dotfiles now"
+    }
+}
+
 # Prompt for confirmation before proceeding
 Write-Host "Do you want to proceed? " -ForegroundColor DarkYellow -NoNewline
 $confirmation = Read-Host "(y/n)"
@@ -59,6 +70,7 @@ if (Test-Path -Path $dotfilesDir) {
         }
     }
     Write-Ok "nvim directory has been copied to $nvimTargetDir."
+    Remove-DotsStamp $nvimTargetDir
 } else {
     Write-Err "dotfiles directory does not exist."
 }
@@ -68,5 +80,5 @@ $weztermSourceDir = Join-Path -Path $dotfilesDir -ChildPath "wezterm"
 $weztermTargetDir = Join-Path -Path ([System.Environment]::GetFolderPath('UserProfile')) -ChildPath ".config\wezterm"
 
 & "$weztermSourceDir\tools\copy_config.ps1" $weztermSourceDir $weztermTargetDir
-if ($LASTEXITCODE -eq 0) { & "$weztermTargetDir\tools\migrate_old_layout.ps1" }
+if ($LASTEXITCODE -eq 0) { & "$weztermTargetDir\tools\migrate_old_layout.ps1"; Remove-DotsStamp $weztermTargetDir }
 

@@ -1,9 +1,17 @@
+# The paths below are relative to this repo, from wherever the script is started
+Push-Location $PSScriptRoot
+
 # The revision stamp of a dir copied below, for the dots-sync skill (my_scripts\dots_stamp.ps1): one
-# that fails is only a warning, the copies go on
-function Write-DotsStamp([string]$item) {
+# that fails is only a warning, the copies go on. -prune first removes the files the repo deleted
+# since the old stamp, for a dir the copy only merges into (a file this PC changed stays)
+function Write-DotsStamp([string]$item, [switch]$prune) {
+    $dotsStamp = Join-Path $PSScriptRoot "my_scripts\dots_stamp.ps1"
+    if ($prune) {
+        try { & $dotsStamp $item -Repo $PSScriptRoot -Prune deploy } catch { }
+    }
     $stamped = $false
     try {
-        & (Join-Path $PSScriptRoot "my_scripts\dots_stamp.ps1") $item -Repo $PSScriptRoot -How deploy
+        & $dotsStamp $item -Repo $PSScriptRoot -How deploy
         $stamped = $LASTEXITCODE -eq 0
     } catch { }
     if (-not $stamped) { Write-Host "[warn] No revision stamp for $item" -ForegroundColor DarkYellow }
@@ -106,7 +114,7 @@ if (Test-Path -Path $claudeDir) {
     }
 
     Write-Host "`nClaude files copied successfully to '$claudeDir'." -ForegroundColor Cyan
-    Write-DotsStamp claude
+    Write-DotsStamp claude -prune
 } else {
     Write-Host "`nClaude directory '$claudeDir' does not exist. Skipping Claude files." -ForegroundColor DarkYellow
 }
@@ -127,7 +135,7 @@ if (Test-Path -Path $copilotDir) {
     }
 
     Write-Host "`nCopilot files copied successfully to '$copilotDir'." -ForegroundColor Cyan
-    Write-DotsStamp copilot
+    Write-DotsStamp copilot -prune
 } else {
     Write-Host "`nCopilot directory '$copilotDir' does not exist. Skipping Copilot files." -ForegroundColor DarkYellow
 }
@@ -310,7 +318,7 @@ $sourceLfPath = Join-Path $currentDir "lf"
 if (Test-Path -Path $sourceLfPath) {
     Write-Host "`nCopying files from $sourceLfPath to $lfPath" -ForegroundColor Cyan
     Copy-Item -Path "$sourceLfPath\*" -Destination $lfPath -Recurse -Force
-    Write-DotsStamp lf
+    Write-DotsStamp lf -prune
 } else {
     Write-Host "`nSource directory $sourceLfPath does not exist. Skipping copy for lf." -ForegroundColor DarkYellow
 }
@@ -329,7 +337,7 @@ $sourceYaziPath = Join-Path $currentDir "yazi"
 if (Test-Path -Path $sourceYaziPath) {
     Write-Host "`nCopying files from $sourceYaziPath to $yaziConfigPath" -ForegroundColor Cyan
     Copy-Item -Path "$sourceYaziPath\*" -Destination $yaziConfigPath -Recurse -Force
-    Write-DotsStamp yazi
+    Write-DotsStamp yazi -prune
 } else {
     Write-Host "`nSource directory $sourceYaziPath does not exist. Skipping copy for yazi." -ForegroundColor DarkYellow
 }
@@ -350,3 +358,5 @@ foreach ($script in $scriptFiles) {
         Write-Host "`nScript file $sourceScriptPath does not exist. Skipping." -ForegroundColor DarkYellow
     }
 }
+
+Pop-Location
