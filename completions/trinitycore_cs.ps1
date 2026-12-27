@@ -7,6 +7,7 @@
 #   dotnet run -c Release --project src\Authserver -- --<Tab>
 #   dotnet run -c Release --project src\Worldserver -- -s <Tab>
 #   dotnet run -c Release --project src\Tools\Vmap4Assembler -- <Tab>
+#   dotnet run -c Release --project src\Tools\MapExtractor -- -<Tab>
 #   dotnet build trinitycore-cs.slnx -p:ENABLE_NPCBOTS<Tab>     the build switches (CMake options)
 #   dotnet build <Tab>                                         the projects and the solution
 #
@@ -16,15 +17,34 @@
 # its Main.cpp), with worldserver.conf / worldserver.conf.d as the defaults. vmap4assembler (the
 # tools, group 19 of the port) takes two optional dirs, the raw data from vmap4extractor
 # (default Buildings) and the output (default vmaps), as its C++ VMapAssembler.cpp does.
+# mapextractor takes the -i / -o / -e / -f / -h of its C++ System.cpp (HandleArgs), as the
+# trinitycore-rs one does.
 
 $trinityCoreCsSolution = 'trinitycore-cs.slnx'
 $trinityCoreCsMarkers = @($trinityCoreCsSolution, 'src/Authserver/authserver.csproj')
 # the projects with an exe: name -> dir
-$trinityCoreCsApps = [ordered]@{ authserver = 'src/Authserver'; worldserver = 'src/Worldserver'; vmap4assembler = 'src/Tools/Vmap4Assembler' }
+$trinityCoreCsApps = [ordered]@{ authserver = 'src/Authserver'; worldserver = 'src/Worldserver'; vmap4assembler = 'src/Tools/Vmap4Assembler'; mapextractor = 'src/Tools/MapExtractor' }
 
 # vmap4assembler's args: [<raw data dir> [<vmap dest dir>]]
 $trinityCoreCsAssemblerPositional = @(@{ Arg = 'src'; Max = 1 }, @{ Arg = 'dest'; Max = 1 })
 $trinityCoreCsAssemblerValues = @{ src = '<dir>'; dest = '<dir>' }
+
+# mapextractor's args: System.cpp's HandleArgs (a value in the next word)
+$trinityCoreCsMapExtractorOptions = @(
+    @{ Short = 'i'; Arg = 'dir'; Help = 'the client dir (default the cwd)' }
+    @{ Short = 'o'; Arg = 'dir'; Help = 'the output dir (default the cwd)' }
+    @{ Short = 'e'; Arg = 'what'; Help = 'what to extract, a sum of 1 maps, 2 dbc, 4 cameras' }
+    @{ Short = 'f'; Arg = 'ints'; Help = 'store heights as integers' }
+    @{ Short = 'h'; Help = 'print the usage' }
+)
+$trinityCoreCsMapExtractorValues = @{
+    dir  = '<dir>'
+    what = [ordered]@{
+        '7' = 'all (the default)'; '1' = 'maps'; '2' = 'dbc'; '4' = 'cameras'
+        '3' = 'maps and dbc'; '5' = 'maps and cameras'; '6' = 'dbc and cameras'
+    }
+    ints = [ordered]@{ '1' = 'smaller maps, some accuracy lost (the default)'; '0' = 'floats' }
+}
 
 # The repo root above a root the engine found (a project's dir, or the repo root itself)
 function Get-TrinityCoreCsRoot {
@@ -169,6 +189,27 @@ Register-CustomCompletion @{
     Options       = @()
     Values        = $trinityCoreCsAssemblerValues
     Positional    = $trinityCoreCsAssemblerPositional
+    Launchers     = @(New-TrinityCoreCsLaunchers)
+}
+
+# mapextractor as the exe (artifactsin\mapextractor\<configuration>) and through dotnet run in
+# src\Tools\MapExtractor
+Register-CustomCompletion @{
+    Title         = 'mapextractor (trinitycore-cs)'
+    Commands      = @('mapextractor')
+    ProjectMarker = $trinityCoreCsMarkers
+    RequireRoot   = $true
+    Options       = $trinityCoreCsMapExtractorOptions
+    Values        = $trinityCoreCsMapExtractorValues
+}
+
+Register-CustomCompletion @{
+    Title         = 'mapextractor (trinitycore-cs)'
+    Commands      = @()
+    ProjectMarker = @('mapextractor.csproj', "../../../$trinityCoreCsSolution")
+    RequireRoot   = $true
+    Options       = $trinityCoreCsMapExtractorOptions
+    Values        = $trinityCoreCsMapExtractorValues
     Launchers     = @(New-TrinityCoreCsLaunchers)
 }
 
