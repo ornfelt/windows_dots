@@ -1,5 +1,6 @@
 # Single tools of {my_notes_path}/scripts. For now env/shell_scripts_to_lf.py (Windows only, so
-# not in the .zsh twin: LF line endings for the checked out shell scripts), vim/md_commit_check.py and
+# not in the .zsh twin: LF line endings for the checked out shell scripts), env/move_env_to_user.ps1
+# in {my_notes_path}/env (Windows only too: env.ps1's secrets into user env vars), vim/md_commit_check.py and
 # md_commit_stamp.py: the commit stamp at the top of the nvim config's notes
 # (scripts/vim/nvim_mds), one note per lua file of {ps_profile_path}/nvim, and their wrappers
 # wes/wezterm_md_check.py and wezterm_md_stamp.py: the same for the wezterm config
@@ -14,6 +15,7 @@
 #   python "$env:my_notes_path\scripts\vim\md_commit_stamp.py" --file <Tab>   from any dir
 #   python wezterm_md_check.py --file <Tab>         the lua files of {ps_profile_path}/wezterm
 #   python shell_scripts_to_lf.py -<Tab>            the options (the positional: repos or dirs of them)
+#   .\move_env_to_user.ps1 -Names <Tab>              the names env_vars_setup.txt manages (never a value)
 #
 # The launchers are -Named: python's own completion stays for the other scripts of scripts/vim and wes.
 
@@ -129,4 +131,19 @@ Register-CustomCompletion @{
         jobs  = [ordered]@{ '1' = 'one repo at a time'; '6' = 'the default'; '12' = 'more at a time' }
         shell = [ordered]@{ powershell = 'the default on Windows'; bash = 'Git Bash' }
     }
+}
+
+# env/move_env_to_user.ps1: its param() block; -Names offers the names env_vars_setup.txt manages
+Register-ScriptCompletion -Source '{my_notes_path}/env/move_env_to_user.ps1' -Values @{
+    Path        = '<file>'
+    Names       = [ordered]@{
+        GITHUB_TOKEN               = 'GitHub: ornfelt, rewow, ...'
+        ALT_GITHUB_TOKEN           = 'GitHub: archornf'
+        pc_remote_token            = "pc_remote's shared secret"
+        pc_remote_ntfy_topic       = "pc_remote's ntfy command topic"
+        pc_remote_ntfy_reply_topic = "pc_remote's ntfy reply topic"
+        pc_remote_ntfy_tasks_topic = 'the task-claim topic'
+        claude_ntfy_topic          = "ClaudeHooks' ntfy topic"
+    }
+    RegistryKey = [ordered]@{ 'HKCU:\Environment' = 'the user env vars' }
 }

@@ -7,11 +7,13 @@
 #   python pc_datasync.py wow-<Tab>                        status's items (status is the default)
 #   python "$env:my_notes_path\scripts\bg\pc_datasync.py" jobs --pc <Tab>   from any dir
 #   .\pc_datasync.py jobs <Tab>                            this PC's job ids
+#   python pc_datasync.py env push <Tab>                   the managed env var names (envvars.VARS)
 #
 # The values come from the tool's own files: datasync/items.json and extraction_stamp.py's data
 # sets (the items), {my_notes_path}/env/pc_labels.txt (the PCs), the HDDs mounted here
 # (.pc_datasync/hdd.json) and every HDD the tracking repo has a scan of (C:/local/datasync/repo,
-# or PC_DATASYNC_DIR), jobs.json (the job ids). The launcher is -Named: python's own completion
+# or PC_DATASYNC_DIR), jobs.json (the job ids), datasync/envvars.py's VARS table (the env var
+# names only, never a value). The launcher is -Named: python's own completion
 # stays for the other scripts of scripts/bg. The .zsh twin reads the same files on Linux.
 
 Import-CustomCompletionFile 'check_connections'   # Get-CheckConnectionsNames
@@ -154,6 +156,30 @@ function Get-PcDatasyncDrives {
         $letter = $drive.Name.TrimEnd('\')
         if ($letter -eq $system -or -not $drive.IsReady) { continue }
         New-CompletionValue $letter ("{0}, {1:N1} GB free" -f $drive.VolumeLabel, ($drive.AvailableFreeSpace / 1GB))
+    }
+}
+
+# The managed env var names: datasync/envvars.py's VARS lines (`Var("NAME", ...)`, or a *_NAME
+# constant of the file), each with what it is (pc_remote restarts, the phone's apps, derived)
+function Get-PcDatasyncEnvNames {
+    param($ctx)
+    $root = Get-PcDatasyncRoot $ctx
+    if (-not $root) { return }
+    $file = Join-Path $root 'datasync/envvars.py'
+    if (-not (Test-Path -LiteralPath $file)) { return }
+    Get-CustomCompletionCached "pc_datasync|envnames|$file" @($file) {
+        $text = [IO.File]::ReadAllText($file)
+        $constants = @{}
+        foreach ($m in [regex]::Matches($text, '(?m)^([A-Z_]+_NAME) = "([^"]+)"')) { $constants[$m.Groups[1].Value] = $m.Groups[2].Value }
+        foreach ($m in [regex]::Matches($text, '(?m)^\s+Var\((?:"([^"]+)"|([A-Z_]+))([^\r\n]*)')) {
+            $name = if ($m.Groups[1].Success) { $m.Groups[1].Value } else { $constants[$m.Groups[2].Value] }
+            if (-not $name) { continue }
+            $rest = $m.Groups[3].Value
+            $what = @(if ($rest -match 'phone=True') { 'PCs and the phone''s apps' } else { 'PCs only' })
+            if ($rest -match 'RESTART_PC_REMOTE') { $what += 'pc_remote restarts' }
+            if ($rest -match 'derive=') { $what += 'derived when unset' }
+            New-CompletionValue $name ($what -join ', ')
+        }
     }
 }
 
@@ -383,6 +409,37 @@ Register-CustomCompletion @{
             Values  = @{
                 otherpc = { param($ctx) Get-PcDatasyncPcs $ctx }
                 entry   = { param($ctx) if (Get-Command Get-CheckConnectionsNames -ErrorAction SilentlyContinue) { Get-CheckConnectionsNames } }
+            }
+        }
+        env    = @{
+            Help       = 'the managed env vars (tokens, ntfy topics) across the PCs and the phone''s apps: env [status], env push <name>..., env phone'
+            Options    = @(
+                @{ Long = 'name'; Arg = 'envname'; Help = 'push: a name (as the positionals)'; Repeat = $true }
+                @{ Long = 'pcs'; Arg = 'pc'; Help = 'status: only these PCs (repeatable, or comma separated)'; Repeat = $true }
+                @{ Long = 'phone'; Help = 'status / push: the phone''s apps too, through the PC it is plugged into' }
+                @{ Long = 'phone-pc'; Arg = 'pc'; Help = 'the PC the phone is plugged into (default this PC)' }
+                @{ Long = 'serial'; Arg = 'serial'; Help = 'the phone''s adb serial (default the one phone connected)' }
+                @{ Long = 'from'; Arg = 'pc'; Help = 'push: the PC whose value is right' }
+                @{ Long = 'to'; Arg = 'envtarget'; Help = 'push: the PCs to fix (repeatable, or comma separated), or all'; Repeat = $true }
+                @{ Short = 'n'; Long = 'dry-run'; Help = 'push: what would change on each target, nothing written' }
+                @{ Long = 'json'; Help = 'status / phone: as json (fingerprints, never values)' }
+            )
+            Positional = @{ Arg = 'envarg' }
+            Values     = @{
+                # the action first, then (push) the names
+                envarg    = {
+                    param($ctx)
+                    $bare = @(Get-CustomCompletionBareWords $ctx.Spec $ctx.Words)
+                    if ($bare.Count -eq 0) {
+                        New-CompletionValue 'status' 'every name on every PC (the default)'
+                        New-CompletionValue 'push' 'a PC''s value to other PCs and the phone (asks first)'
+                        New-CompletionValue 'phone' 'the phone plugged in here: its apps against this PC'
+                    }
+                    elseif ($ctx.Words[$bare[0]] -eq 'push') { Get-PcDatasyncEnvNames $ctx }
+                }
+                envname   = { param($ctx) Get-PcDatasyncEnvNames $ctx }
+                envtarget = { param($ctx) New-CompletionValue 'all' 'every PC that answers'; Get-PcDatasyncPcs $ctx }
+                serial    = '<serial>'
             }
         }
     }
