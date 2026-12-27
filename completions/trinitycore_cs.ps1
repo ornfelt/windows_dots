@@ -1,22 +1,30 @@
 # trinitycore-cs ({code_root_dir}/dev/cs/trinitycore-cs), the C# port of TrinityCore 3.3.5 with
-# NPCBots: its servers as their exes and through dotnet run / build:
+# NPCBots: its servers and tools as their exes and through dotnet run / build:
 #
 #   .\artifacts\bin\authserver\release\authserver.exe -c <Tab>
 #   .\artifacts\bin\worldserver\release\worldserver.exe --<Tab>
+#   .\artifacts\bin\vmap4assembler\release\vmap4assembler.exe <Tab>   <raw data dir> <vmap dest dir>
 #   dotnet run -c Release --project src\Authserver -- --<Tab>
 #   dotnet run -c Release --project src\Worldserver -- -s <Tab>
+#   dotnet run -c Release --project src\Tools\Vmap4Assembler -- <Tab>
 #   dotnet build trinitycore-cs.slnx -p:ENABLE_NPCBOTS<Tab>     the build switches (CMake options)
 #   dotnet build <Tab>                                         the projects and the solution
 #
 # The C++ builds and the other ports have an authserver and a worldserver too, so all of it
 # completes only inside this tree (RequireRoot). The server args are in _trinitycore.ps1 (-s /
 # --service is Windows only); worldserver takes the same ones as authserver (run 107 of the port,
-# its Main.cpp), with worldserver.conf / worldserver.conf.d as the defaults.
+# its Main.cpp), with worldserver.conf / worldserver.conf.d as the defaults. vmap4assembler (the
+# tools, group 19 of the port) takes two optional dirs, the raw data from vmap4extractor
+# (default Buildings) and the output (default vmaps), as its C++ VMapAssembler.cpp does.
 
 $trinityCoreCsSolution = 'trinitycore-cs.slnx'
 $trinityCoreCsMarkers = @($trinityCoreCsSolution, 'src/Authserver/authserver.csproj')
 # the projects with an exe: name -> dir
-$trinityCoreCsApps = [ordered]@{ authserver = 'src/Authserver'; worldserver = 'src/Worldserver' }
+$trinityCoreCsApps = [ordered]@{ authserver = 'src/Authserver'; worldserver = 'src/Worldserver'; vmap4assembler = 'src/Tools/Vmap4Assembler' }
+
+# vmap4assembler's args: [<raw data dir> [<vmap dest dir>]]
+$trinityCoreCsAssemblerPositional = @(@{ Arg = 'src'; Max = 1 }, @{ Arg = 'dest'; Max = 1 })
+$trinityCoreCsAssemblerValues = @{ src = '<dir>'; dest = '<dir>' }
 
 # The repo root above a root the engine found (a project's dir, or the repo root itself)
 function Get-TrinityCoreCsRoot {
@@ -138,6 +146,29 @@ Register-CustomCompletion @{
     RequireRoot   = $true
     Options       = $TrinityCoreWorldServerOptions
     Values        = $TrinityCoreServerValues
+    Launchers     = @(New-TrinityCoreCsLaunchers)
+}
+
+# vmap4assembler as the exe (artifacts\bin\vmap4assembler\<configuration>) and through dotnet run in
+# src\Tools\Vmap4Assembler
+Register-CustomCompletion @{
+    Title         = 'vmap4assembler (trinitycore-cs)'
+    Commands      = @('vmap4assembler')
+    ProjectMarker = $trinityCoreCsMarkers
+    RequireRoot   = $true
+    Options       = @()
+    Values        = $trinityCoreCsAssemblerValues
+    Positional    = $trinityCoreCsAssemblerPositional
+}
+
+Register-CustomCompletion @{
+    Title         = 'vmap4assembler (trinitycore-cs)'
+    Commands      = @()
+    ProjectMarker = @('vmap4assembler.csproj', "../../../$trinityCoreCsSolution")
+    RequireRoot   = $true
+    Options       = @()
+    Values        = $trinityCoreCsAssemblerValues
+    Positional    = $trinityCoreCsAssemblerPositional
     Launchers     = @(New-TrinityCoreCsLaunchers)
 }
 
