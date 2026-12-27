@@ -8,6 +8,7 @@
 #   dotnet run -c Release --project src\Worldserver -- -s <Tab>
 #   dotnet run -c Release --project src\Tools\Vmap4Assembler -- <Tab>
 #   dotnet run -c Release --project src\Tools\MapExtractor -- -<Tab>
+#   dotnet run -c Release --project src\Tools\Vmap4Extractor -- -d <Tab>
 #   dotnet build trinitycore-cs.slnx -p:ENABLE_NPCBOTS<Tab>     the build switches (CMake options)
 #   dotnet build <Tab>                                         the projects and the solution
 #
@@ -18,12 +19,13 @@
 # tools, group 19 of the port) takes two optional dirs, the raw data from vmap4extractor
 # (default Buildings) and the output (default vmaps), as its C++ VMapAssembler.cpp does.
 # mapextractor takes the -i / -o / -e / -f / -h of its C++ System.cpp (HandleArgs), as the
-# trinitycore-rs one does.
+# trinitycore-rs one does. vmap4extractor takes the -s / -l / -d / -? of its C++ vmapexport.cpp
+# (processArgv): each a whole word, -d's dir in the next one.
 
 $trinityCoreCsSolution = 'trinitycore-cs.slnx'
 $trinityCoreCsMarkers = @($trinityCoreCsSolution, 'src/Authserver/authserver.csproj')
 # the projects with an exe: name -> dir
-$trinityCoreCsApps = [ordered]@{ authserver = 'src/Authserver'; worldserver = 'src/Worldserver'; vmap4assembler = 'src/Tools/Vmap4Assembler'; mapextractor = 'src/Tools/MapExtractor' }
+$trinityCoreCsApps = [ordered]@{ authserver = 'src/Authserver'; worldserver = 'src/Worldserver'; vmap4assembler = 'src/Tools/Vmap4Assembler'; mapextractor = 'src/Tools/MapExtractor'; vmap4extractor = 'src/Tools/Vmap4Extractor' }
 
 # vmap4assembler's args: [<raw data dir> [<vmap dest dir>]]
 $trinityCoreCsAssemblerPositional = @(@{ Arg = 'src'; Max = 1 }, @{ Arg = 'dest'; Max = 1 })
@@ -45,6 +47,15 @@ $trinityCoreCsMapExtractorValues = @{
     }
     ints = [ordered]@{ '1' = 'smaller maps, some accuracy lost (the default)'; '0' = 'floats' }
 }
+
+# vmap4extractor's args: vmapexport.cpp's processArgv (literal words, -d's value in the next word)
+$trinityCoreCsVmapExtractorOptions = @(
+    @{ Name = '-s'; Help = 'small size, ~500MB less vmap data (the default)' }
+    @{ Name = '-l'; Help = 'large size, ~500MB more vmap data (might contain more details)' }
+    @{ Name = '-d'; Arg = 'dir'; Help = 'the client dir (the vector data source)' }
+    @{ Name = '-?'; Help = 'print the usage' }
+)
+$trinityCoreCsVmapExtractorValues = @{ dir = '<dir>' }
 
 # The repo root above a root the engine found (a project's dir, or the repo root itself)
 function Get-TrinityCoreCsRoot {
@@ -210,6 +221,27 @@ Register-CustomCompletion @{
     RequireRoot   = $true
     Options       = $trinityCoreCsMapExtractorOptions
     Values        = $trinityCoreCsMapExtractorValues
+    Launchers     = @(New-TrinityCoreCsLaunchers)
+}
+
+# vmap4extractor as the exe (artifacts\bin\vmap4extractor\<configuration>) and through dotnet run in
+# src\Tools\Vmap4Extractor
+Register-CustomCompletion @{
+    Title         = 'vmap4extractor (trinitycore-cs)'
+    Commands      = @('vmap4extractor')
+    ProjectMarker = $trinityCoreCsMarkers
+    RequireRoot   = $true
+    Options       = $trinityCoreCsVmapExtractorOptions
+    Values        = $trinityCoreCsVmapExtractorValues
+}
+
+Register-CustomCompletion @{
+    Title         = 'vmap4extractor (trinitycore-cs)'
+    Commands      = @()
+    ProjectMarker = @('vmap4extractor.csproj', "../../../$trinityCoreCsSolution")
+    RequireRoot   = $true
+    Options       = $trinityCoreCsVmapExtractorOptions
+    Values        = $trinityCoreCsVmapExtractorValues
     Launchers     = @(New-TrinityCoreCsLaunchers)
 }
 
