@@ -1,9 +1,10 @@
 # The scripts of the Android apps in {code_root_dir}/dev/java/my_java/2026. For now geo-quiz-android's
 # (GeoQuest, the phone half of the geo-quiz site): scripts\build_install.ps1, sync_data.py (the site's
 # data bundle into the apk or onto the phone) and push_config.py (the target PCs, port and token onto
-# the phone); ClaudeHooks' push_config.py (its secret and ntfy topic onto the phone). Also kill_adb.ps1
-# in the 2026 dir itself (lists the adb processes, kills them after a yes;
-# Windows only, so no .zsh twin). The .zsh twin (android_tools.zsh) covers the other apps' scripts on Linux; the
+# the phone); ClaudeHooks' push_config.py (its secret and ntfy topic onto the phone). Also, in the 2026
+# dir itself, build_android_apps.py (builds, installs and briefly tests the gfx apps; --apps takes 'all'
+# or the app dirs of its APPS table, comma separated) and kill_adb.ps1 (lists the adb processes, kills
+# them after a yes; Windows only, so no .zsh twin). The .zsh twin (android_tools.zsh) covers the other apps' scripts on Linux; the
 # completions-sweep adds them here. The shape is described in _lib.ps1; the options are read from each
 # script's own param() block / argparse (_scripts.ps1, cached until the script changes).
 #
@@ -15,6 +16,9 @@
 #   python push_config.py --via <Tab>           auto / internal / external
 #   python push_config.py --port <Tab>          pc_remote's port
 #   python push_config.py --ntfy <Tab>          on / off / keep (in a ClaudeHooks clone)
+#   python build_android_apps.py --<Tab>        --apps, --sync, --install, --smoke, --host, --backend, ...
+#   python build_android_apps.py --apps <Tab>   all / gfx-android / blackhole-android / ... (a,b: comma list)
+#   python build_android_apps.py --backend <Tab>  gles3 / vk / both
 #   kill_adb -<Tab>                             -Adb, -Name, -Yes, -List, -NoKillServer, -Debug
 #   kill_adb -Name <Tab>                        adb / fastboot
 #
@@ -97,6 +101,39 @@ Register-CustomCompletion @{
     GivenOptions  = @()
     Load          = $ScriptSpecLoad
     Launchers     = @(New-PythonLauncher -Script 'push_config.py' -Named)
+}
+
+# build_android_apps.py in the 2026 dir: found by its own file walking up, else at its place under
+# code_root_dir. --apps: 'all' or the keys of the script's APPS table, as a comma separated list
+$androidAppsDir = 'dev/java/my_java/2026'
+$androidAppsScript = 'build_android_apps.py'
+function Get-GfxAndroidApps {
+    param($ctx, [string]$Dir, [string]$Script)
+    $root = if ($ctx.Root) { $ctx.Root } else { Join-Path $env:code_root_dir $Dir }
+    New-CompletionValue 'all' 'every gfx app'
+    Get-PyTable (Join-Path $root $Script) 'APPS' | ForEach-Object { New-CompletionValue $_.Value $_.Help }
+}
+$gfxAndroidAppValues = { param($ctx) Get-GfxAndroidApps $ctx $androidAppsDir $androidAppsScript }.GetNewClosure()
+Register-CustomCompletion @{
+    Commands      = @('build_android_apps')
+    ProjectMarker = @($androidAppsScript)
+    ProjectDir    = $androidAppsDir
+    IgnoreCase    = $false
+    Title         = 'build_android_apps'
+    Source        = $androidAppsScript
+    SourceInRoot  = $true
+    GivenValues   = @{
+        apps        = New-CommaListSource $gfxAndroidAppValues
+        serial      = $serialValues
+        'log-dir'   = '<dir>'
+        'java-home' = '<dir>'
+        adb         = '<file>'
+        gradle      = '<file>'
+    }
+    GivenHelp     = @{}
+    GivenOptions  = @()
+    Load          = $ScriptSpecLoad
+    Launchers     = @(New-PythonLauncher -Script $androidAppsScript -Named)
 }
 
 # kill_adb.ps1 in the 2026 dir: found by its own file walking up, else at its place under code_root_dir
