@@ -1,7 +1,8 @@
 # The scripts of the Android apps in {code_root_dir}/dev/java/my_java/2026. For now geo-quiz-android's
 # (GeoQuest, the phone half of the geo-quiz site): scripts\build_install.ps1, sync_data.py (the site's
 # data bundle into the apk or onto the phone) and push_config.py (the target PCs, port and token onto
-# the phone). Also kill_adb.ps1 in the 2026 dir itself (lists the adb processes, kills them after a yes;
+# the phone); ClaudeHooks' push_config.py (its secret and ntfy topic onto the phone). Also kill_adb.ps1
+# in the 2026 dir itself (lists the adb processes, kills them after a yes;
 # Windows only, so no .zsh twin). The .zsh twin (android_tools.zsh) covers the other apps' scripts on Linux; the
 # completions-sweep adds them here. The shape is described in _lib.ps1; the options are read from each
 # script's own param() block / argparse (_scripts.ps1, cached until the script changes).
@@ -13,6 +14,7 @@
 #   python sync_data.py --serial <Tab>          the devices of a running adb
 #   python push_config.py --via <Tab>           auto / internal / external
 #   python push_config.py --port <Tab>          pc_remote's port
+#   python push_config.py --ntfy <Tab>          on / off / keep (in a ClaudeHooks clone)
 #   kill_adb -<Tab>                             -Adb, -Name, -Yes, -List, -NoKillServer, -Debug
 #   kill_adb -Name <Tab>                        adb / fastboot
 #
@@ -78,6 +80,23 @@ Register-GeoQuizAppScript 'push_config.py' -Python @{
     pcremote     = '<dir>'
     serial       = $serialValues
     port         = $geoQuizAppPort
+}
+
+# ClaudeHooks' push_config.py: found by its own markers, so PcRemote's and geo-quiz-android's script of the
+# same name keep theirs. --token / --topic get no helper (secrets).
+Register-CustomCompletion @{
+    Commands      = @('push_config')
+    ProjectMarker = @('push_config.py', 'app/src/main/java/com/jonas/claudehooks')
+    RequireRoot   = $true
+    IgnoreCase    = $false
+    Title         = 'ClaudeHooks push_config'
+    Source        = 'push_config.py'
+    SourceInRoot  = $true
+    GivenValues   = @{ serial = $serialValues }
+    GivenHelp     = @{}
+    GivenOptions  = @()
+    Load          = $ScriptSpecLoad
+    Launchers     = @(New-PythonLauncher -Script 'push_config.py' -Named)
 }
 
 # kill_adb.ps1 in the 2026 dir: found by its own file walking up, else at its place under code_root_dir

@@ -545,7 +545,10 @@ function Find-CustomCompletionEntry {
                 $launcherWords = @($Words | Select-Object -Skip $(if ($launcher.Verb) { 1 } else { 0 }))
                 $bare = @(Get-CustomCompletionBareWords $launcher $launcherWords)
                 if (-not $bare.Count -or ($launcherWords[$bare[0]] -split '[\\/]')[-1] -ne $launcher.Script) { continue }
-                return @{ Entry = $entry; Root = (Resolve-CustomCompletionRoot $entry.Spec $starts -MarkersOnly) }
+                $root = Resolve-CustomCompletionRoot $entry.Spec $starts -MarkersOnly
+                # another project's script of the same name (its markers not found): the next entry may own it
+                if (-not $root -and $entry.Spec.RequireRoot) { continue }
+                return @{ Entry = $entry; Root = $root }
             }
             if (-not $markersOnly -and ($launcher -or $entry.Spec.RequireRoot)) { continue }
             if (-not $launcher -and $entry.Spec.PathOnly -and $ExeText -notmatch '[\\/]') { continue }
