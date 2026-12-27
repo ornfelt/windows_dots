@@ -222,11 +222,20 @@ function Get-InstalledFiles([string]$Dir, $Tops) {
 }
 
 # The blobs git add would make of the files: with the filters (line endings) and without them
+# The paths go to git as arguments, in chunks under Windows' command line limit: piped into
+# hash-object --stdin-paths, Windows PowerShell 5.1 put a BOM before the first one ("could not open
+# '<BOM>C:\...'") whatever $OutputEncoding said
+$HashChunk = 100
 function Get-FileBlobs([string[]]$Files, [switch]$NoFilters) {
     if (-not $Files.Count) { return @() }
-    $flags = @('--stdin-paths')
-    if ($NoFilters) { $flags = @('--no-filters') + $flags }
-    @($Files | & git -C $script:RepoDir hash-object @flags)
+    $flags = @()
+    if ($NoFilters) { $flags += '--no-filters' }
+    $blobs = @()
+    for ($i = 0; $i -lt $Files.Count; $i += $HashChunk) {
+        $chunk = @($Files[$i..([Math]::Min($i + $HashChunk, $Files.Count) - 1)])
+        $blobs += @(& git -C $script:RepoDir hash-object @flags -- @chunk)
+    }
+    $blobs
 }
 
 # --- the actions ---------------------------------------------------------------------------------
