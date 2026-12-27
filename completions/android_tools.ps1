@@ -129,6 +129,17 @@ Register-CustomCompletion @{
         'java-home' = '<dir>'
         adb         = '<file>'
         gradle      = '<file>'
+        'gradle-prop' = [ordered]@{
+            'vkProfile=true' = "wc-android: gfx's vulkan frame profile in the app's log"
+            'vkDebug=true'   = "wc-android: gfx's vulkan tracing (very loud)"
+        }
+        keys        = [ordered]@{
+            KEYCODE_B     = 'key B (a comma list sends several)'
+            KEYCODE_SPACE = 'the space bar'
+            KEYCODE_F     = 'key F'
+            KEYCODE_P     = 'key P'
+        }
+        tap         = '<text>'
     }
     GivenHelp     = @{}
     GivenOptions  = @()
