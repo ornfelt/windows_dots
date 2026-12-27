@@ -1,7 +1,8 @@
 # The scripts of the Android apps in {code_root_dir}/dev/java/my_java/2026. For now geo-quiz-android's
 # (GeoQuest, the phone half of the geo-quiz site): scripts\build_install.ps1, sync_data.py (the site's
 # data bundle into the apk or onto the phone) and push_config.py (the target PCs, port and token onto
-# the phone). The .zsh twin (android_tools.zsh) covers the other apps' scripts on Linux; the
+# the phone). Also kill_adb.ps1 in the 2026 dir itself (lists the adb processes, kills them after a yes;
+# Windows only, so no .zsh twin). The .zsh twin (android_tools.zsh) covers the other apps' scripts on Linux; the
 # completions-sweep adds them here. The shape is described in _lib.ps1; the options are read from each
 # script's own param() block / argparse (_scripts.ps1, cached until the script changes).
 #
@@ -12,6 +13,8 @@
 #   python sync_data.py --serial <Tab>          the devices of a running adb
 #   python push_config.py --via <Tab>           auto / internal / external
 #   python push_config.py --port <Tab>          pc_remote's port
+#   kill_adb -<Tab>                             -Adb, -Name, -Yes, -List, -NoKillServer, -Debug
+#   kill_adb -Name <Tab>                        adb / fastboot
 #
 # PcRemote has a build_install.ps1 and a push_config.py too, with other args: these complete only in a
 # clone of geo-quiz-android (its markers), PcRemote's keep the plain file completion. No helper offers a
@@ -75,4 +78,22 @@ Register-GeoQuizAppScript 'push_config.py' -Python @{
     pcremote     = '<dir>'
     serial       = $serialValues
     port         = $geoQuizAppPort
+}
+
+# kill_adb.ps1 in the 2026 dir: found by its own file walking up, else at its place under code_root_dir
+Register-CustomCompletion @{
+    Commands      = @('kill_adb')
+    ProjectMarker = @('kill_adb.ps1')
+    ProjectDir    = 'dev/java/my_java/2026'
+    IgnoreCase    = $true
+    Title         = 'kill_adb'
+    Source        = 'kill_adb.ps1'
+    SourceInRoot  = $true
+    GivenValues   = @{
+        Adb  = '<file>'
+        Name = [ordered]@{ adb = 'the adb server and clients'; fastboot = 'fastboot (the bootloader tool)' }
+    }
+    GivenHelp     = @{}
+    GivenOptions  = @()
+    Load          = $ScriptSpecLoad
 }
