@@ -9,6 +9,8 @@
 #   dotnet run -c Release --project src\Tools\Vmap4Assembler -- <Tab>
 #   dotnet run -c Release --project src\Tools\MapExtractor -- -<Tab>
 #   dotnet run -c Release --project src\Tools\Vmap4Extractor -- -d <Tab>
+#   .\artifacts\bin\mmaps_generator\release\mmaps_generator.exe --skipLiquid <Tab>
+#   dotnet run -c Release --project src\Tools\MmapsGenerator -- <Tab>        the map ids
 #   dotnet build trinitycore-cs.slnx -p:ENABLE_NPCBOTS<Tab>     the build switches (CMake options)
 #   dotnet build <Tab>                                         the projects and the solution
 #
@@ -20,12 +22,14 @@
 # (default Buildings) and the output (default vmaps), as its C++ VMapAssembler.cpp does.
 # mapextractor takes the -i / -o / -e / -f / -h of its C++ System.cpp (HandleArgs), as the
 # trinitycore-rs one does. vmap4extractor takes the -s / -l / -d / -? of its C++ vmapexport.cpp
-# (processArgv): each a whole word, -d's dir in the next one.
+# (processArgv): each a whole word, -d's dir in the next one. mmaps_generator takes the --options of
+# its C++ PathGenerator.cpp (handleArgs, a value in the next word) and a map id, as the
+# trinitycore-rs one does.
 
 $trinityCoreCsSolution = 'trinitycore-cs.slnx'
 $trinityCoreCsMarkers = @($trinityCoreCsSolution, 'src/Authserver/authserver.csproj')
 # the projects with an exe: name -> dir
-$trinityCoreCsApps = [ordered]@{ authserver = 'src/Authserver'; worldserver = 'src/Worldserver'; vmap4assembler = 'src/Tools/Vmap4Assembler'; mapextractor = 'src/Tools/MapExtractor'; vmap4extractor = 'src/Tools/Vmap4Extractor' }
+$trinityCoreCsApps = [ordered]@{ authserver = 'src/Authserver'; worldserver = 'src/Worldserver'; vmap4assembler = 'src/Tools/Vmap4Assembler'; mapextractor = 'src/Tools/MapExtractor'; vmap4extractor = 'src/Tools/Vmap4Extractor'; mmaps_generator = 'src/Tools/MmapsGenerator' }
 
 # vmap4assembler's args: [<raw data dir> [<vmap dest dir>]]
 $trinityCoreCsAssemblerPositional = @(@{ Arg = 'src'; Max = 1 }, @{ Arg = 'dest'; Max = 1 })
@@ -56,6 +60,44 @@ $trinityCoreCsVmapExtractorOptions = @(
     @{ Name = '-?'; Help = 'print the usage' }
 )
 $trinityCoreCsVmapExtractorValues = @{ dir = '<dir>' }
+
+# mmaps_generator's args: PathGenerator.cpp's handleArgs (literal words, a value in the next word;
+# every true / false option takes the word) and the map id (default every map)
+$trinityCoreCsMmapsGeneratorOptions = @(
+    @{ Name = '--maxAngle'; Arg = 'degrees'; Help = 'the steepest walkable slope, 0 to 90 degrees (default 55)' }
+    @{ Name = '--maxAngleNotSteep'; Arg = 'degrees'; Help = 'the steepest slope that is not steep, 0 to 90 degrees (default 55)' }
+    @{ Name = '--threads'; Arg = 'threads'; Help = 'the number of tiles built at once (default the CPU cores)' }
+    @{ Name = '--file'; Arg = 'file'; Help = 'build the tile of this mesh file' }
+    @{ Name = '--tile'; Arg = 'tile'; Help = 'build only this tile of the map given, x,y from 0,0 to 63,63' }
+    @{ Name = '--skipLiquid'; Arg = 'bool'; Help = 'leave the liquids out (default false)' }
+    @{ Name = '--skipContinents'; Arg = 'bool'; Help = 'skip the maps 0, 1, 530 and 571 (default false)' }
+    @{ Name = '--skipJunkMaps'; Arg = 'bool'; Help = 'skip the unused and test maps (default true)' }
+    @{ Name = '--skipBattlegrounds'; Arg = 'bool'; Help = 'skip the battlegrounds (default false)' }
+    @{ Name = '--debugOutput'; Arg = 'bool'; Help = 'write debug files for RecastDemo into meshes (default false)' }
+    @{ Name = '--bigBaseUnit'; Arg = 'bool'; Help = 'a bigger base unit, for a smaller mesh (default false)' }
+    @{ Name = '--silent'; Help = 'no questions and no closing message' }
+    @{ Name = '--offMeshInput'; Arg = 'file'; Help = 'the off mesh connections file' }
+    @{ Name = '--allowDebug'; Help = 'run a Debug build anyway (hours)' }
+    @{ Name = '--help'; Help = 'print the readme' }
+    @{ Name = '-?'; Help = 'print the readme' }
+)
+# _wow.ps1's maps are the TBC ones
+$trinityCoreCsMaps = [ordered]@{ '571' = 'Northrend' }
+foreach ($id in $WowMapIds.Keys) { $trinityCoreCsMaps[[string]$id] = $WowMapIds[[string]$id] }
+$trinityCoreCsMaps += [ordered]@{
+    '607' = 'Strand of the Ancients'; '628' = 'Isle of Conquest'; '617' = 'Dalaran Arena'; '618' = 'The Ring of Valor'
+    '533' = 'Naxxramas'; '603' = 'Ulduar'; '615' = 'The Obsidian Sanctum'; '616' = 'The Eye of Eternity'
+    '624' = 'Vault of Archavon'; '631' = 'Icecrown Citadel'; '649' = 'Trial of the Crusader'; '724' = 'The Ruby Sanctum'
+}
+Remove-Variable id
+$trinityCoreCsMmapsGeneratorValues = @{
+    degrees = [ordered]@{ '45' = ''; '50' = ''; '55' = 'the default'; '60' = ''; '70' = '' }
+    threads = [ordered]@{ '1' = ''; '2' = ''; '4' = ''; '8' = ''; '16' = '' }
+    file    = '<file>'
+    bool    = [ordered]@{ 'true' = ''; 'false' = '' }
+    map     = $trinityCoreCsMaps
+}
+$trinityCoreCsMmapsGeneratorPositional = @{ Arg = 'map'; Max = 1 }
 
 # The repo root above a root the engine found (a project's dir, or the repo root itself)
 function Get-TrinityCoreCsRoot {
@@ -203,7 +245,7 @@ Register-CustomCompletion @{
     Launchers     = @(New-TrinityCoreCsLaunchers)
 }
 
-# mapextractor as the exe (artifactsin\mapextractor\<configuration>) and through dotnet run in
+# mapextractor as the exe (artifacts\bin\mapextractor\<configuration>) and through dotnet run in
 # src\Tools\MapExtractor
 Register-CustomCompletion @{
     Title         = 'mapextractor (trinitycore-cs)'
@@ -242,6 +284,29 @@ Register-CustomCompletion @{
     RequireRoot   = $true
     Options       = $trinityCoreCsVmapExtractorOptions
     Values        = $trinityCoreCsVmapExtractorValues
+    Launchers     = @(New-TrinityCoreCsLaunchers)
+}
+
+# mmaps_generator as the exe (artifacts\bin\mmaps_generator\<configuration>) and through dotnet run in
+# src\Tools\MmapsGenerator
+Register-CustomCompletion @{
+    Title         = 'mmaps_generator (trinitycore-cs)'
+    Commands      = @('mmaps_generator')
+    ProjectMarker = $trinityCoreCsMarkers
+    RequireRoot   = $true
+    Options       = $trinityCoreCsMmapsGeneratorOptions
+    Values        = $trinityCoreCsMmapsGeneratorValues
+    Positional    = $trinityCoreCsMmapsGeneratorPositional
+}
+
+Register-CustomCompletion @{
+    Title         = 'mmaps_generator (trinitycore-cs)'
+    Commands      = @()
+    ProjectMarker = @('mmaps_generator.csproj', "../../../$trinityCoreCsSolution")
+    RequireRoot   = $true
+    Options       = $trinityCoreCsMmapsGeneratorOptions
+    Values        = $trinityCoreCsMmapsGeneratorValues
+    Positional    = $trinityCoreCsMmapsGeneratorPositional
     Launchers     = @(New-TrinityCoreCsLaunchers)
 }
 
