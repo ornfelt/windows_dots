@@ -186,8 +186,9 @@ Register-CustomCompletion @{
     Launchers     = @(New-PythonLauncher -Script $allAppsScript -Named)
 }
 
-# The applicationIds of the apps in the 2026 dir (their gradle files), the app dir as the help:
-# phone_ui.py start, and apps_remote.py --package (pc_remote.ps1)
+# The applicationIds of the apps in the 2026 dir (their gradle files), the app dir as the help, and
+# a debug build's id when it has a suffix (the journal apps install as <id>.debug): phone_ui.py
+# start, and apps_remote.py --package (pc_remote.ps1)
 function Get-MyJavaAppPackages {
     if (-not $env:code_root_dir) { return }
     $dir = Join-Path $env:code_root_dir $androidAppsDir
@@ -196,9 +197,12 @@ function Get-MyJavaAppPackages {
     if (-not $files.Count) { return }
     Get-CustomCompletionCached "android_tools|packages|$dir" $files {
         foreach ($file in $files) {
-            $m = [regex]::Match([IO.File]::ReadAllText($file), 'applicationId\s*=?\s*"([^"]+)"')
+            $text = [IO.File]::ReadAllText($file)
+            $m = [regex]::Match($text, 'applicationId\s*=?\s*"([^"]+)"')
             if (-not $m.Success) { continue }
             $app = ($file.Substring($dir.Length).TrimStart('\', '/') -split '[\\/]')[0]
+            $suffix = [regex]::Match($text, '(?s)\bdebug\s*\{[^}]*?applicationIdSuffix\s*=?\s*"([^"]+)"')
+            if ($suffix.Success) { New-CompletionValue ($m.Groups[1].Value + $suffix.Groups[1].Value) "$app (its debug build)" }
             New-CompletionValue $m.Groups[1].Value $app
         }
     }
