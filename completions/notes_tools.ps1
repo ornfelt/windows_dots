@@ -6,6 +6,7 @@
 # wes/wezterm_md_check.py and wezterm_md_stamp.py: the same for the wezterm config
 # (scripts/wes/wezterm_mds, {ps_profile_path}/wezterm). The .zsh twin
 # (notes_tools.zsh) covers more tools of scripts/; the completions-sweep adds them here.
+# vim/test_nvim_branch.py: builds and tests a branch of the neovim checkout for a PR.
 # The shape is described in _lib.ps1; the options mirror the scripts' argparse (every switch
 # has a --no- twin).
 #
@@ -14,6 +15,8 @@
 #   python md_commit_check.py --rev <Tab>            the recent commits of the nvim config (frozen notes)
 #   python "$env:my_notes_path\scripts\vim\md_commit_stamp.py" --file <Tab>   from any dir
 #   python wezterm_md_check.py --file <Tab>         the lua files of {ps_profile_path}/wezterm
+#   python test_nvim_branch.py <Tab>                the branches of the neovim checkout, then its spec files
+#   python test_nvim_branch.py --old <Tab>          Vim's own tests in the checkout
 #   python shell_scripts_to_lf.py -<Tab>            the options (the positional: repos or dirs of them)
 #   .\move_env_to_user.ps1 -Names <Tab>              the names env_vars_setup.txt manages (never a value)
 #
@@ -108,6 +111,72 @@ foreach ($mdCommitTool in @(
         Options       = @(New-MdCommitOptions $mdCommitSwitchList $mdCommitTool.Config)
         Positional    = @{ Arg = 'dir'; Max = 1; ExcludedBy = @('nvim-dir') }
         Values        = $(if ($mdCommitTool.Config -eq 'wezterm') { $mdCommitWeztermValues } else { $mdCommitNvimValues })
+    }
+}
+
+# The neovim checkout test_nvim_branch.py tests when it gets no --repo
+function Get-NvimCheckout { Join-Path $env:code_root_dir 'dev/c/neovim' }
+
+# The checkout's own branches, newest first, with their last commit
+function Get-NvimCheckoutBranches {
+    $repo = Get-NvimCheckout
+    if (-not (Test-Path -LiteralPath "$repo/.git")) { return }
+    Get-CustomCompletionCached "nvim_branch|heads|$repo" @("$repo/.git/refs/heads", "$repo/.git/packed-refs", "$repo/.git/logs/HEAD") {
+        git -C $repo for-each-ref --sort=-committerdate '--format=%(refname:short)|%(contents:subject)' refs/heads | ForEach-Object {
+            $name, $subject = $_ -split '\|', 2
+            New-CompletionValue $name $subject
+        }
+    }
+}
+
+# The test files below a dir of the checkout, relative to -RelativeTo
+function Get-NvimCheckoutTests {
+    param([string]$Dir, [string]$Filter, [string]$RelativeTo, [string]$Help)
+    $repo = Get-NvimCheckout
+    $path = Join-Path $repo $Dir
+    if (-not (Test-Path -LiteralPath $path)) { return }
+    $dirs = @($path) + @(Get-ChildItem -LiteralPath $path -Directory | ForEach-Object FullName)
+    Get-CustomCompletionCached "nvim_branch|tests|$path" $dirs {
+        $root = (Get-Item -LiteralPath (Join-Path $repo $RelativeTo)).FullName
+        Get-ChildItem -LiteralPath $path -Recurse -File -Filter $Filter | ForEach-Object {
+            New-CompletionValue ($_.FullName.Substring($root.Length).TrimStart('\', '/') -replace '\\', '/') $Help
+        }
+    }
+}
+
+Register-CustomCompletion @{
+    Commands      = @('test_nvim_branch')
+    ProjectMarker = @('test_nvim_branch.py')
+    Title         = 'test_nvim_branch'
+    Launchers     = @(New-PythonLauncher -Script 'test_nvim_branch.py' -Named)
+    Options       = @(
+        @{ Short = 'h'; Long = 'help'; Help = 'the help' }
+        @{ Long = 'branch'; Arg = 'branch'; Help = 'the branch or commit (named form of the first positional)' }
+        @{ Long = 'repo'; Arg = 'dir'; Help = 'another neovim checkout' }
+        @{ Long = 'base'; Arg = 'base'; Help = 'what the branch is based on' }
+        @{ Long = 'old'; Arg = 'old'; Help = "one of Vim's own tests, run with the fix"; Repeat = $true }
+        @{ Long = 'filter'; Arg = 'pattern'; Help = 'only the tests whose name matches this Lua pattern' }
+        @{ Long = 'no-base'; Help = 'skip the run without the fix' }
+        @{ Long = 'no-lint'; Help = 'skip the linters' }
+        @{ Long = 'stylua'; Arg = 'file'; Help = 'the stylua to check the Lua files with' }
+        @{ Long = 'work-dir'; Arg = 'dir'; Help = 'where the clone and its build are kept' }
+        @{ Long = 'jobs'; Arg = 'jobs'; Help = 'parallel build jobs' }
+        @{ Long = 'show-cmd'; Help = 'print the shell commands instead of running them' }
+        @{ Long = 'cmd-shell'; Arg = 'shell'; Help = 'the shell --show-cmd prints for' }
+    )
+    Positional    = @(
+        @{ Arg = 'branch'; Max = 1; ExcludedBy = @('branch') }
+        @{ Arg = 'spec'; Max = 99 }
+    )
+    Values        = @{
+        branch = { param($ctx) Get-NvimCheckoutBranches }
+        spec   = { param($ctx) Get-NvimCheckoutTests 'test/functional' '*_spec.lua' '.' 'a functional spec file' }
+        old    = { param($ctx) Get-NvimCheckoutTests 'test/old/testdir' 'test_*.vim' 'test/old/testdir' "one of Vim's tests" }
+        base   = [ordered]@{ 'upstream/master' = 'neovim master'; 'upstream/release-0.13' = 'the 0.13 branch'; 'origin/master' = 'the fork' }
+        dir    = '<dir>'
+        file   = '<file>'
+        jobs   = [ordered]@{ '4' = 'leaves room for other work'; '8' = 'more at a time'; '12' = 'a whole 12-thread PC' }
+        shell  = [ordered]@{ powershell = 'Windows'; bash = 'Linux, Git Bash' }
     }
 }
 
