@@ -4,6 +4,7 @@
 # RequireRoot):
 #
 #   .\target\release\authserver.exe -c <Tab>
+#   .\target\release\worldserver.exe -c <Tab>
 #   .\target\release\mapextractor.exe -e <Tab>
 #   .\target\release\vmap4assembler.exe <Tab>
 #   .\target\release\mmaps_generator.exe --skipLiquid <Tab>
@@ -11,10 +12,10 @@
 #   cargo build -p authserver --features <Tab>   the features of the package on the line (else worldserver's)
 #   cargo run -p authserver -- --<Tab>
 #
-# -s / --service exists on Windows only (trinitycore_rs.zsh has no such option). worldserver takes no
-# args until it is ported; it gets the same ones then. The server args are in _trinitycore.ps1. After
-# cargo run's -- the args are always the servers' ones (the engine does not look at -p);
-# trinitycore_rs.zsh has the tools' there too.
+# -s / --service exists on Windows only (trinitycore_rs.zsh has no such option). The server args are
+# in _trinitycore.ps1. After cargo run's -- the args are always the servers' ones (the engine does not
+# look at -p); trinitycore_rs.zsh has the tools' there too. copy_runtime_data.ps1 completes the
+# workspace's copy_runtime_data.py.
 
 # The workspace's packages: the name in each crates/* and tools/* Cargo.toml
 $trinityCoreRsPackages = {
@@ -71,6 +72,15 @@ Register-CustomCompletion @{
     Launchers     = $trinityCoreRsCargo
 }
 Remove-Variable launcher, verb
+
+Register-CustomCompletion @{
+    Title         = 'worldserver (trinitycore-rs)'
+    Commands      = @('worldserver')
+    ProjectMarker = $trinityCoreRsMarkers
+    RequireRoot   = $true
+    Options       = $TrinityCoreWorldServerOptions
+    Values        = $TrinityCoreServerValues
+}
 
 Register-CustomCompletion @{
     Title         = 'mapextractor (trinitycore-rs)'

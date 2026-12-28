@@ -1,0 +1,72 @@
+# server_console.py of {my_notes_path}/scripts/wow/server_console: starts, watches, commands and
+# cleanly stops a wow server from a script. Windows only, so there is no .zsh twin. The shape is
+# described in _lib.ps1; the options mirror the script's argparse, the targets are read from its
+# TARGETS table.
+#
+#   python server_console.py <Tab>                      the actions
+#   python server_console.py start <Tab>                the servers
+#   python server_console.py cmd trinitycore-rs <Tab>   typical console commands
+#   python "$env:my_notes_path\scripts\wow\server_console\server_console.py" stop <Tab>   from any dir
+
+$serverConsoleScript = 'server_console.py'
+$serverConsoleTargets = {
+    param($ctx)
+    $dir = if ($ctx.Root) { $ctx.Root } else { Join-Path $env:my_notes_path 'scripts/wow/server_console' }
+    Get-PyTable (Join-Path $dir 'server_console.py') 'TARGETS'
+}
+
+$serverConsoleTarget = @{ Arg = 'target'; Max = 1 }
+$serverConsoleOnly = @{ Long = 'only'; Arg = 'role'; Help = 'only this one of the two servers' }
+
+Register-CustomCompletion @{
+    Title         = 'server_console'
+    Commands      = @('server_console')
+    ProjectMarker = @($serverConsoleScript)
+    Launchers     = @(New-PythonLauncher -Script $serverConsoleScript -Named)
+    Options       = @(
+        @{ Short = 'h'; Long = 'help'; Help = 'the help' }
+    )
+    Subcommands   = [ordered]@{
+        start  = @{
+            Help = 'start the servers and wait until they are ready'; Positional = $serverConsoleTarget
+            Options = @(
+                $serverConsoleOnly
+                @{ Long = 'timeout'; Arg = 'timeout'; Help = 'seconds to wait for it' }
+                @{ Long = 'show-cmd'; Help = 'print the equivalent PowerShell command instead' }
+            )
+        }
+        stop   = @{
+            Help = 'Ctrl+C and wait until they are gone'; Positional = $serverConsoleTarget
+            Options = @($serverConsoleOnly, @{ Long = 'break'; Help = 'Ctrl+Break instead of Ctrl+C (a server that ignores Ctrl+C)' })
+        }
+        status = @{ Help = 'process, update time diff and log errors'; Positional = $serverConsoleTarget; Options = @($serverConsoleOnly) }
+        cmd    = @{
+            Help = 'type a command into the world server''s console'
+            Positional = @($serverConsoleTarget, @{ Arg = 'command'; Max = 1 })
+            Options = @(@{ Long = 'wait'; Arg = 'seconds'; Help = 'seconds to wait for the answer' })
+        }
+        screen = @{
+            Help = 'print the end of a console'; Positional = $serverConsoleTarget
+            Options = @($serverConsoleOnly, @{ Long = 'lines'; Arg = 'lines'; Help = 'how many lines' })
+        }
+        watch  = @{
+            Help = 'sample the update time diff'; Positional = $serverConsoleTarget
+            Options = @(
+                @{ Long = 'interval'; Arg = 'seconds'; Help = 'seconds between two samples' }
+                @{ Long = 'count'; Arg = 'count'; Help = 'how many samples' }
+            )
+        }
+    }
+    Values        = @{
+        target  = $serverConsoleTargets
+        role    = [ordered]@{ world = 'the world server'; auth = 'the auth server' }
+        timeout = [ordered]@{ '60' = ''; '300' = 'a slow start'; '900' = 'a debug build' }
+        command = [ordered]@{
+            'server info' = 'version, players, uptime, update time diff'; 'account onlinelist' = 'who is online'
+            'saveall' = 'save every player'; 'server debug' = 'the build and its settings'
+        }
+        seconds = [ordered]@{ '1.5' = ''; '3' = ''; '5' = ''; '10' = '' }
+        lines   = [ordered]@{ '30' = ''; '100' = ''; '200' = '' }
+        count   = [ordered]@{ '6' = ''; '12' = ''; '60' = '' }
+    }
+}
