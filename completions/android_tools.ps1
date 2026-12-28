@@ -4,7 +4,8 @@
 # the phone); ClaudeHooks' push_config.py (its secret and ntfy topic onto the phone). Also, in the 2026
 # dir itself, build_android_apps.py (builds, installs and briefly tests the gfx apps; --apps takes 'all'
 # or the app dirs of its APPS table, comma separated), build_install_apps.py (builds every app, gfx or not,
-# and installs it on the phone; --apps takes the app dirs) and kill_adb.ps1 (lists the adb processes, kills
+# and installs it on the phone; --apps takes the app dirs), phone_ui.py (reads and taps the app in front on
+# the phone, one step a run) and kill_adb.ps1 (lists the adb processes, kills
 # them after a yes; Windows only, so no .zsh twin). The .zsh twin (android_tools.zsh) covers the other apps' scripts on Linux; the
 # completions-sweep adds them here. The shape is described in _lib.ps1; the options are read from each
 # script's own param() block / argparse (_scripts.ps1, cached until the script changes).
@@ -22,6 +23,8 @@
 #   python build_android_apps.py --backend <Tab>  gles3 / vk / both
 #   python build_install_apps.py --apps <Tab>   PcRemote / geo-quiz-android / wc-android / ... (a,b: comma list)
 #   python build_install_apps.py --serial <Tab> the devices of a running adb
+#   python phone_ui.py <Tab>                    nodes / tap / scroll-to / start / back / shot
+#   python phone_ui.py start <Tab>              the applicationIds of the apps here
 #   kill_adb -<Tab>                             -Adb, -Name, -Yes, -List, -NoKillServer, -Debug
 #   kill_adb -Name <Tab>                        adb / fastboot
 #
@@ -181,6 +184,68 @@ Register-CustomCompletion @{
     GivenOptions  = @()
     Load          = $ScriptSpecLoad
     Launchers     = @(New-PythonLauncher -Script $allAppsScript -Named)
+}
+
+# The applicationIds of the apps in the 2026 dir (their gradle files), the app dir as the help:
+# phone_ui.py start, and apps_remote.py --package (pc_remote.ps1)
+function Get-MyJavaAppPackages {
+    if (-not $env:code_root_dir) { return }
+    $dir = Join-Path $env:code_root_dir $androidAppsDir
+    $files = @(Get-ChildItem -Path (Join-Path $dir '*/app/build.gradle.kts'), (Join-Path $dir '*/android/app/build.gradle.kts') -ErrorAction SilentlyContinue |
+        ForEach-Object FullName)
+    if (-not $files.Count) { return }
+    Get-CustomCompletionCached "android_tools|packages|$dir" $files {
+        foreach ($file in $files) {
+            $m = [regex]::Match([IO.File]::ReadAllText($file), 'applicationId\s*=?\s*"([^"]+)"')
+            if (-not $m.Success) { continue }
+            $app = ($file.Substring($dir.Length).TrimStart('\', '/') -split '[\\/]')[0]
+            New-CompletionValue $m.Groups[1].Value $app
+        }
+    }
+}
+
+# phone_ui.py in the 2026 dir: its step first (and start's package), then the step's options
+$phoneUiSteps = [ordered]@{
+    nodes       = 'the focused app''s text nodes'
+    tap         = 'tap the first node with this text'
+    'scroll-to' = 'swipe up until a node with this exact text shows'
+    start       = 'launch an app'
+    back        = 'press Back'
+    shot        = 'a screenshot into a png'
+}
+function Get-PhoneUiWords {
+    param($ctx)
+    $step = $ctx.Words | Where-Object { $phoneUiSteps.Contains($_) } | Select-Object -First 1
+    if (-not $step) { foreach ($name in $phoneUiSteps.Keys) { New-CompletionValue $name $phoneUiSteps[$name] } }
+    elseif ($step -eq 'start') { Get-MyJavaAppPackages }
+    elseif ($step -eq 'shot') { Get-PathValues $ctx.Word }
+}
+Register-CustomCompletion @{
+    Commands      = @('phone_ui')
+    ProjectMarker = @('phone_ui.py')
+    ProjectDir    = $androidAppsDir
+    Title         = 'phone_ui'
+    Launchers     = @(New-PythonLauncher -Script 'phone_ui.py' -Named)
+    Options       = @(
+        @{ Short = 'h'; Long = 'help'; Help = 'the script''s (or the step''s) help' }
+        @{ Short = 's'; Long = 'serial'; Arg = 'serial'; Help = 'the adb device' }
+        @{ Short = 'd'; Long = 'debug'; Aliases = @('--show-cmd'); Help = 'print the adb commands, run nothing' }
+        @{ Long = 'any-app'; Help = 'also read / tap an app in front that is not one of mine' }
+        @{ Short = 'f'; Long = 'filter'; Arg = 'text'; Help = 'nodes: only nodes containing this (repeatable)' }
+        @{ Long = 'desc'; Help = 'tap / scroll-to: match the content description' }
+        @{ Long = 'exact'; Help = 'tap: the whole text, case-sensitive' }
+        @{ Long = 'tap'; Help = 'scroll-to: then tap it' }
+        @{ Long = 'tries'; Arg = 'count'; Help = 'scroll-to: swipes at most' }
+        @{ Long = 'crop'; Arg = 'rows'; Help = 'shot: y0:y1, only those rows' }
+    )
+    Positional    = @{ Arg = 'word'; Max = 2 }
+    Values        = @{
+        word   = { param($ctx) Get-PhoneUiWords $ctx }
+        serial = $serialValues
+        text   = '<text>'
+        count  = [ordered]@{ '8' = '8 (the default)'; '40' = 'a long list' }
+        rows   = '<y0:y1>'
+    }
 }
 
 # kill_adb.ps1 in the 2026 dir: found by its own file walking up, else at its place under code_root_dir

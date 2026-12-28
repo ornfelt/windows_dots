@@ -28,7 +28,7 @@
 # wez_bg_tasks, restart_wez_bg) have no PowerShell file yet; the .zsh twin covers them on Linux.
 
 Import-CustomCompletionFile 'pc_datasync'   # Get-PcDatasyncPcs
-Import-CustomCompletionFile 'android_tools'   # Get-AndroidSerials
+Import-CustomCompletionFile 'android_tools'   # Get-AndroidSerials, Get-MyJavaAppPackages
 $pcRemoteScript = 'pc_remote.py'
 
 # The scripts' dir: the root found (the cwd or a path on the line), else {my_notes_path}/scripts/bg
@@ -350,23 +350,7 @@ Register-CustomCompletion @{
     }
 }
 
-# apps_remote.py --package: the applicationIds of the apps in my_java/2026 (their gradle files)
-$myJavaAppsDir = 'dev/java/my_java/2026'
-function Get-MyJavaAppPackages {
-    if (-not $env:code_root_dir) { return }
-    $dir = Join-Path $env:code_root_dir $myJavaAppsDir
-    $files = @(Get-ChildItem -Path (Join-Path $dir '*/app/build.gradle.kts'), (Join-Path $dir '*/android/app/build.gradle.kts') -ErrorAction SilentlyContinue |
-        ForEach-Object FullName)
-    if (-not $files.Count) { return }
-    Get-CustomCompletionCached "apps_remote|packages|$dir" $files {
-        foreach ($file in $files) {
-            $m = [regex]::Match([IO.File]::ReadAllText($file), 'applicationId\s*=?\s*"([^"]+)"')
-            if (-not $m.Success) { continue }
-            $app = ($file.Substring($dir.Length).TrimStart('\', '/') -split '[\\/]')[0]
-            New-CompletionValue $m.Groups[1].Value $app
-        }
-    }
-}
+# apps_remote.py --package: Get-MyJavaAppPackages (android_tools.ps1), the my_java/2026 applicationIds
 
 Register-CustomCompletion @{
     Commands      = @('apps_remote')
