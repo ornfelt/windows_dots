@@ -3,7 +3,8 @@
 # data bundle into the apk or onto the phone) and push_config.py (the target PCs, port and token onto
 # the phone); ClaudeHooks' push_config.py (its secret and ntfy topic onto the phone). Also, in the 2026
 # dir itself, build_android_apps.py (builds, installs and briefly tests the gfx apps; --apps takes 'all'
-# or the app dirs of its APPS table, comma separated) and kill_adb.ps1 (lists the adb processes, kills
+# or the app dirs of its APPS table, comma separated), build_install_apps.py (builds every app, gfx or not,
+# and installs it on the phone; --apps takes the app dirs) and kill_adb.ps1 (lists the adb processes, kills
 # them after a yes; Windows only, so no .zsh twin). The .zsh twin (android_tools.zsh) covers the other apps' scripts on Linux; the
 # completions-sweep adds them here. The shape is described in _lib.ps1; the options are read from each
 # script's own param() block / argparse (_scripts.ps1, cached until the script changes).
@@ -19,6 +20,8 @@
 #   python build_android_apps.py --<Tab>        --apps, --sync, --install, --smoke, --host, --backend, ...
 #   python build_android_apps.py --apps <Tab>   all / gfx-android / blackhole-android / ... (a,b: comma list)
 #   python build_android_apps.py --backend <Tab>  gles3 / vk / both
+#   python build_install_apps.py --apps <Tab>   PcRemote / geo-quiz-android / wc-android / ... (a,b: comma list)
+#   python build_install_apps.py --serial <Tab> the devices of a running adb
 #   kill_adb -<Tab>                             -Adb, -Name, -Yes, -List, -NoKillServer, -Debug
 #   kill_adb -Name <Tab>                        adb / fastboot
 #
@@ -145,6 +148,39 @@ Register-CustomCompletion @{
     GivenOptions  = @()
     Load          = $ScriptSpecLoad
     Launchers     = @(New-PythonLauncher -Script $androidAppsScript -Named)
+}
+
+# build_install_apps.py in the 2026 dir. --apps: every dir there with an app/ (or android/app/) gradle
+# module, as a comma separated list
+$allAppsScript = 'build_install_apps.py'
+function Get-MyJavaAppDirs {
+    param($ctx, [string]$Dir)
+    $root = if ($ctx.Root) { $ctx.Root } else { Join-Path $env:code_root_dir $Dir }
+    Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        $gradle = 'app/build.gradle.kts'
+        if (Test-Path -LiteralPath (Join-Path $_.FullName $gradle)) { New-CompletionValue $_.Name 'an app' }
+        elseif (Test-Path -LiteralPath (Join-Path $_.FullName "android/$gradle")) { New-CompletionValue $_.Name 'a gfx app' }
+    }
+}
+$myJavaAppValues = { param($ctx) Get-MyJavaAppDirs $ctx $androidAppsDir }.GetNewClosure()
+Register-CustomCompletion @{
+    Commands      = @('build_install_apps')
+    ProjectMarker = @($allAppsScript)
+    ProjectDir    = $androidAppsDir
+    IgnoreCase    = $false
+    Title         = 'build_install_apps'
+    Source        = $allAppsScript
+    SourceInRoot  = $true
+    GivenValues   = @{
+        apps        = New-CommaListSource $myJavaAppValues
+        serial      = $serialValues
+        'java-home' = '<dir>'
+        dir         = '<dir>'
+    }
+    GivenHelp     = @{}
+    GivenOptions  = @()
+    Load          = $ScriptSpecLoad
+    Launchers     = @(New-PythonLauncher -Script $allAppsScript -Named)
 }
 
 # kill_adb.ps1 in the 2026 dir: found by its own file walking up, else at its place under code_root_dir

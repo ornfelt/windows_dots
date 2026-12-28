@@ -1,7 +1,9 @@
 # pc_remote ({my_notes_path}/scripts/bg): the listener pc_remote.py, its sender pc_remote_send.py,
 # pc_remote_lan.py (the listener for a PC with neither tailscale nor ntfy, reached through a
-# bridge), pc_remote_versions.py (does every PC's listener run the latest code) and
-# geoquiz_remote.py (the /geoquiz routes' module, run alone it shows what they answer). The shape is
+# bridge), pc_remote_versions.py (does every PC's listener run the latest code),
+# geoquiz_remote.py (the /geoquiz routes' module, run alone it shows what they answer),
+# apps_remote.py (the phone apps' build stamps against my_java; run alone, over adb) and
+# test_apps_remote.py (its message on a harness listener). The shape is
 # described in _lib.ps1; the options mirror each script's build_parser().
 #
 #   python pc_remote_send.py <Tab>                       the actions and queries
@@ -15,13 +17,18 @@
 #   python pc_remote_lan.py --bind <Tab>                 this PC's LAN addresses
 #   python pc_remote_versions.py <Tab>                   the PCs of pc_labels.txt
 #   python geoquiz_remote.py <Tab>                       info / stats (what the /geoquiz routes answer), a dir
+#   python apps_remote.py --package <Tab>                the applicationIds of the apps in my_java/2026
+#   python apps_remote.py --serial <Tab>                 the devices of a running adb
+#   python test_apps_remote.py --<Tab>                   --port, --adb, --no-fetch, ...
 #
 # The actions and keys are read from pc_remote.py (cached until it changes), never from a running
-# listener, and no helper reads a token or topic. The PCs come from pc_datasync.ps1's helper.
+# listener, and no helper reads a token or topic. The PCs come from pc_datasync.ps1's helper, the
+# adb devices from android_tools.ps1's.
 # The other scripts of scripts/bg (restart_pc_remote, rotate_pc_remote_secrets, pc_tasks,
 # wez_bg_tasks, restart_wez_bg) have no PowerShell file yet; the .zsh twin covers them on Linux.
 
 Import-CustomCompletionFile 'pc_datasync'   # Get-PcDatasyncPcs
+Import-CustomCompletionFile 'android_tools'   # Get-AndroidSerials
 $pcRemoteScript = 'pc_remote.py'
 
 # The scripts' dir: the root found (the cwd or a path on the line), else {my_notes_path}/scripts/bg
@@ -340,5 +347,74 @@ Register-CustomCompletion @{
     Values        = @{
         word     = { param($ctx) Get-GeoQuizRemoteWords $ctx }
         checkout = '<dir>'
+    }
+}
+
+# apps_remote.py --package: the applicationIds of the apps in my_java/2026 (their gradle files)
+$myJavaAppsDir = 'dev/java/my_java/2026'
+function Get-MyJavaAppPackages {
+    if (-not $env:code_root_dir) { return }
+    $dir = Join-Path $env:code_root_dir $myJavaAppsDir
+    $files = @(Get-ChildItem -Path (Join-Path $dir '*/app/build.gradle.kts'), (Join-Path $dir '*/android/app/build.gradle.kts') -ErrorAction SilentlyContinue |
+        ForEach-Object FullName)
+    if (-not $files.Count) { return }
+    Get-CustomCompletionCached "apps_remote|packages|$dir" $files {
+        foreach ($file in $files) {
+            $m = [regex]::Match([IO.File]::ReadAllText($file), 'applicationId\s*=?\s*"([^"]+)"')
+            if (-not $m.Success) { continue }
+            $app = ($file.Substring($dir.Length).TrimStart('\', '/') -split '[\\/]')[0]
+            New-CompletionValue $m.Groups[1].Value $app
+        }
+    }
+}
+
+Register-CustomCompletion @{
+    Commands      = @('apps_remote')
+    ProjectMarker = @($pcRemoteScript)
+    Title         = 'apps_remote'
+    Launchers     = @(New-PythonLauncher -Script 'apps_remote.py' -Named)
+    Options       = @(
+        $pcRemoteHelp
+        @{ Short = 'r'; Long = 'repo'; Arg = 'dir'; Help = 'the checkout (as the positional; default {code_root_dir}/dev/java/my_java)' }
+        @{ Long = 'adb'; Help = 'read the stamps of the apps on the phone over adb' }
+        @{ Short = 's'; Long = 'serial'; Arg = 'serial'; Help = 'the adb device (default: the only one)' }
+        @{ Short = 'p'; Long = 'package'; Arg = 'package'; Help = 'only this package (repeatable)' }
+        @{ Long = 'all-packages'; Help = 'every installed app, not only the repo''s applicationIds' }
+        @{ Long = 'stamp'; Arg = 'stamp'; Help = 'compare this stamp line (repeatable, --package names it)' }
+        @{ Long = 'no-fetch'; Help = 'compare with the last fetch' }
+        @{ Long = 'files'; Help = 'list the changed files' }
+        @{ Long = 'files-max'; Arg = 'count'; Help = 'files named per app' }
+        @{ Long = 'json'; Help = 'print the answer as json' }
+        @{ Short = 'd'; Long = 'debug'; Aliases = @('--show-cmd'); Help = 'print the equivalent shell commands, run nothing' }
+    )
+    Positional    = @{ Arg = 'dir'; Max = 1 }
+    Values        = @{
+        dir     = { param($ctx) Get-PathValues $ctx.Word -Dirs }
+        serial  = { Get-AndroidSerials }
+        package = { Get-MyJavaAppPackages }
+        stamp   = '<line>'
+        count   = [ordered]@{ '40' = '40 (the default)'; '0' = 'none' }
+    }
+}
+
+Register-CustomCompletion @{
+    Commands      = @('test_apps_remote')
+    ProjectMarker = @($pcRemoteScript)
+    Title         = 'test_apps_remote'
+    Launchers     = @(New-PythonLauncher -Script 'test_apps_remote.py' -Named)
+    Options       = @(
+        $pcRemoteHelp
+        @{ Short = 'r'; Long = 'repo'; Arg = 'dir'; Help = 'the my_java checkout (as the positional)' }
+        @{ Long = 'port'; Arg = 'port'; Help = 'the harness port' }
+        @{ Long = 'adb'; Help = 'add the phone''s apps over adb' }
+        @{ Short = 's'; Long = 'serial'; Arg = 'serial'; Help = 'the adb device' }
+        @{ Long = 'no-fetch'; Help = 'no git fetch (compared with the last one)' }
+        @{ Short = 'd'; Long = 'debug'; Aliases = @('--show-cmd'); Help = 'print the equivalent commands, run nothing' }
+    )
+    Positional    = @{ Arg = 'dir'; Max = 1 }
+    Values        = @{
+        dir    = { param($ctx) Get-PathValues $ctx.Word -Dirs }
+        port   = [ordered]@{ '8813' = 'the default (never the listener''s 8799)' }
+        serial = { Get-AndroidSerials }
     }
 }
