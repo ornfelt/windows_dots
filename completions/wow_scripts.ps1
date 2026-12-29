@@ -1,6 +1,7 @@
 # The WoW server and client scripts in my_scripts: .mangos, .mangos_update, .cmangos_update, .acore,
 # .acore_update, .tcore, .wow, .wowbot, .mw, .wow_wtf_fix, .wow_wtf_update, .wow_wtf_sync, .playermap, .mpq_server,
-# wow_autoplay's fps_summary.py and play_sample.py, and my_notes' cleanup_addons.py.
+# wow_autoplay's fps_summary.py and play_sample.py, and my_notes' cleanup_addons.py,
+# generate_new_handynotes_coords.py, check_handynotes_in_game.py and export_wander_nodes.py.
 #
 #   .mangos <Tab>                   the vanilla and tbc servers
 #   .wow_wtf_sync classic -f <Tab>  the accounts of that version
@@ -62,6 +63,32 @@ Register-ScriptCompletion -Source '{my_notes_path}/scripts/wow/cleanup_addons.py
     'wow-dir'     = '<dir>'
     'repo-addons' = '<dir>'
 } -Help @{ names = 'an addon to remove (or a wildcard)' }
+
+# the HandyNotes notes and the npcbots' wander nodes they are made from
+$HandyNotesFiles = {
+    if ($env:wow_dir) {
+        Get-ChildItem -Path (Join-Path $env:wow_dir 'WTF/Account/*/SavedVariables/HandyNotes.lua') -ErrorAction Ignore |
+            ForEach-Object { New-CompletionValue $_.FullName "account $($_.Directory.Parent.Name)" }
+    }
+}
+$NodeScriptShells = [ordered]@{ powershell = 'PowerShell (the default on Windows)'; bash = 'bash (the default elsewhere)' }
+Register-ScriptCompletion -Source '{my_notes_path}/scripts/wow/handy_notes_coords/generate_new_handynotes_coords.py' -Values @{
+    file_positional = $HandyNotesFiles
+    file            = $HandyNotesFiles
+    'wow-dir'       = '<dir>'
+    dump            = '<file>'
+    'cmd-shell'     = $NodeScriptShells
+} -Help @{ file_positional = 'the HandyNotes.lua to sync' }
+Register-ScriptCompletion -Source '{my_notes_path}/scripts/wow/handy_notes_coords/check_handynotes_in_game.py' -Values @{
+    server    = [ordered]@{ trinitycore = ''; azerothcore = '' }
+    'wow-dir' = '<dir>'
+}
+Register-ScriptCompletion -Source '{my_notes_path}/sql/wow/auto_create/export_wander_nodes.py' -Values @{
+    out_positional = '<file>'
+    out            = '<file>'
+    flavor         = [ordered]@{ acore = 'acore_world'; tcore = 'world' }
+    'cmd-shell'    = $NodeScriptShells
+} -Help @{ out_positional = 'the dump to write' }
 
 # --- WTF -----------------------------------------------------------------------------------------
 
