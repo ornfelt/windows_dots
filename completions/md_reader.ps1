@@ -10,8 +10,9 @@
 #   node server\cli.ts verify --rule <Tab>         the rules of src\lint\rules.ts, a,b too
 #   node server\cli.ts info <Tab>                  the notes, dir by dir
 #   node server\cli.ts tags <Tab>                  list, find, set, merge
+#   node server\cli.ts stats --category <Tab>      the groups of the same tags.json; --period
 #   .\run.ps1 -<Tab>                               only in the project: run is a common name
-#   python scripts\playtest.py --only <Tab>        the groups of checks; bench.py --note the notes
+#   python scripts\playtest.py --only <Tab>        the groups of checks; bench.py --only its parts, --note the notes
 #
 # The .zsh twin has run.sh, whose options are written --no-open; run.ps1 takes both styles.
 
@@ -71,6 +72,17 @@ function Get-MdReaderTags {
     }
 }
 
+# The groups of the vocabulary: a group's id, its label
+function Get-MdReaderGroups {
+    if (-not $env:my_notes_path) { return }
+    $path = Join-Path $env:my_notes_path 'md_reader/tags.json'
+    if (-not (Test-Path -LiteralPath $path)) { return }
+    Get-CustomCompletionCached "md-reader|groups|$path" @($path) {
+        $groups = ([IO.File]::ReadAllText($path) | ConvertFrom-Json).groups
+        foreach ($group in $groups.PSObject.Properties) { New-CompletionValue $group.Name $group.Value.label }
+    }
+}
+
 $mdReaderValues = @{
     dir     = '<dir>'
     file    = '<file>'
@@ -82,7 +94,10 @@ $mdReaderValues = @{
     tag     = { Get-MdReaderTags }
     tags    = { param($ctx) Get-CommaListValues $ctx.Word @(Get-MdReaderTags) }
     filter  = { param($ctx) Get-CommaListValues $ctx.Word (@(Get-MdReaderTags) + @(New-CompletionValue 'untagged' 'the notes without tags')) }
-    tagmode = [ordered]@{ any = 'one of the tags is enough'; all = 'every one of them' }
+    tagmode = [ordered]@{ any = 'one of the tags is enough'; all = 'every one of them'; main = 'as the main category' }
+    period  = [ordered]@{ busy = 'since the notes got busy'; '90' = 'the last 90 days'; '30' = 'the last 30 days'; all = 'all time' }
+    category = { Get-MdReaderGroups }
+    lang    = [ordered]@{ en = 'in English'; sv = 'in Swedish'; both = 'in both' }
     rules   = { param($ctx) Get-CommaListValues $ctx.Word @(Get-MdReaderRules $ctx) }
     note    = { param($ctx) if ($env:my_notes_path) { Get-PathValues $ctx.Word -Filter '*.md' -Base $env:my_notes_path } }
     folder  = { param($ctx) if ($env:my_notes_path) { Get-PathValues $ctx.Word -Dirs -Base $env:my_notes_path } }
@@ -121,7 +136,7 @@ Register-CustomCompletion @{
                 @{ Long = 'desc'; Help = 'the last or newest on top' }
                 @{ Short = 'g'; Long = 'group'; Arg = 'group'; Help = 'in groups' }
                 @{ Short = 't'; Long = 'tag'; Arg = 'filter'; Help = 'with these tags (a,b)' }
-                @{ Long = 'tag-mode'; Arg = 'tagmode'; Help = 'any or all of them' }
+                @{ Long = 'tag-mode'; Arg = 'tagmode'; Help = 'any or all of them, or as the main one' }
                 @{ Long = 'state'; Arg = 'states'; Help = 'the reading state (a,b)' }
                 @{ Long = 'lang'; Arg = 'langs'; Help = 'the language of the text (a,b)' }
                 @{ Long = 'uncommitted'; Help = 'only files with uncommitted changes' }
@@ -150,6 +165,16 @@ Register-CustomCompletion @{
             Positional = @{ Arg = 'verify'; Max = 1 }
         }
         pair    = @{ Help = 'how the two versions of a note differ'; Positional = @{ Arg = 'note'; Max = 1 } }
+        stats   = @{
+            Help       = 'the numbers of the statistics page'
+            Options    = @(
+                @{ Short = 'p'; Long = 'period'; Arg = 'period'; Help = 'which time' }
+                @{ Short = 'c'; Long = 'category'; Arg = 'category'; Help = 'only one group of tags' }
+                @{ Long = 'lang'; Arg = 'lang'; Help = 'the language of the text' }
+                @{ Long = 'without-pass'; Help = 'without what the content pass changed' }
+            )
+            Positional = @{ Arg = 'folder'; Max = 1 }
+        }
         state   = @{ Help = 'the state files: counts and problems' }
         tags    = @{
             Help       = 'the vocabulary, and a note''s tags'
@@ -271,6 +296,7 @@ Register-CustomCompletion @{
     SourceInRoot  = $true
     GivenValues   = @{
         note   = { param($ctx) if ($env:my_notes_path) { Get-PathValues $ctx.Word -Filter '*.md' -Base $env:my_notes_path } }
+        only   = { param($ctx) Get-CommaListValues $ctx.Word @((New-CompletionValue 'notes' 'opening and scrolling a note'), (New-CompletionValue 'list' 'filters and the search'), (New-CompletionValue 'statistics' 'the charts')) }
         rounds = [ordered]@{ '3' = 'quick'; '7' = '7'; '15' = 'steadier' }
         notes  = '<dir>'
         dir    = '<dir>'
