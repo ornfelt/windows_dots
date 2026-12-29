@@ -1,0 +1,23 @@
+transparent_taskbar.ps1 - the look of the Windows 11 taskbar (transparent or gruvbox dark; switches at its top) through my own DLL (my_cplusplus/taskbar_tap) or TranslucentTB; checks every start against the desktop's pixels, -Install runs it at logon
+
+------------------------------------------------------------------
+2026-12-29 16:03 | jonasus, Windows 11 26H2 (26300.10251) | first version: repair, stop, start, retry, install, logon shortcut
+------------------------------------------------------------------
+.\transparent_taskbar.ps1 ; -Stop ; -Status ; -Install ; the Startup shortcut by hand ; each with -ShowCmd
+# taskbar pixels = the wallpaper's behind it (82,76,62 ... 36,45,42), within 1.2 s of a cold start; -Stop
+# restores Explorer's look; two faked failed starts were retried; the shortcut's hidden run took 9.8 s (8 s -Delay)
+# => SetWindowCompositionAttribute alone changes nothing here (returns 1): Explorer's XAML paints the background.
+#    With TranslucentTB the window's accent state must also be 6 (Explorer's own); 0 or 5 shows black, 2 the
+#    accent colour. TranslucentTB 2026.4 or newer is needed on 26300. Not tested: a real sign-in, a second monitor
+
+------------------------------------------------------------------
+2026-12-29 16:16 | jonasus, Windows 11 26H2 (26300.10251) | taskbar_tap.dll as a second engine, the switches, gruvbox
+------------------------------------------------------------------
+.\transparent_taskbar.ps1 -Engine custom|translucenttb with -Color '#802010' / '#80201080' / '#103080' and -Background transparent|gruvbox ; -Stop ; the logon shortcut
+# both engines show the exact colour (0.5 - 1.2 s), the half tint blends with the desktop, -Stop restores Explorer's
+# look; scratch copies with each switch flipped; a missing DLL is built (10 s) and swapped in next to the loaded one;
+# TranslucentTB started on top of the DLL is painted over again; Explorer never restarted (same pid throughout)
+# => a wallpaper that is #282828 at the bottom makes transparent and gruvbox look the same: test with another -Color.
+#    PowerShell passes $null to a .NET string parameter as "", which FindWindowEx takes as an empty title.
+#    Not tested: a real sign-in, a second monitor, a switch between the light and dark theme, an Explorer restart
+#    (the DLL is gone then, until the script runs again)

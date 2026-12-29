@@ -349,6 +349,11 @@ Register-ScriptCompletion -Name keycast -Values @{
     Arg2 = { param($ctx) if ($ctx.Words[0] -notin 'onlyprint', 'kill', 'help') { New-CompletionValue 'x' 'any word: print the command only' } }
 } -Help @{ Arg = 'the build'; Arg2 = 'any value: print the command only' }
 Register-ScriptCompletion -Name kill_nvim_servers
+Register-ScriptCompletion -Name transparent_taskbar -Values @{
+    Engine     = [ordered]@{ custom = 'my own DLL (my_cplusplus/taskbar_tap)'; translucenttb = 'TranslucentTB' }
+    Background = [ordered]@{ transparent = 'the desktop shows through'; gruvbox = "wezterm's background" }
+    Color      = [ordered]@{ '#00000000' = 'fully transparent'; '#00000080' = 'half dark'; '#28282880' = 'half gruvbox dark'; '#1D2021FF' = 'gruvbox dark hard, solid' }
+}
 
 Register-ScriptCompletion -Name ssms -Source "$ScriptsDir/files/open_ssms_as_user.py" -Values @{
     config_pos = '<file>'; config = '<file>'; ssms = '<file>'
