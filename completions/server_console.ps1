@@ -1,7 +1,8 @@
 # server_console.py of {my_notes_path}/scripts/wow/server_console: starts, watches, commands and
-# cleanly stops a wow server from a script. Windows only, so there is no .zsh twin. The shape is
-# described in _lib.ps1; the options mirror the script's argparse, the targets are read from its
-# TARGETS table.
+# cleanly stops a wow server from a script. The shape is described in _lib.ps1; the options mirror
+# the script's argparse, the targets are read from its TARGETS table. Differs from the .zsh twin:
+# stop --break is Ctrl+Break on Windows and SIGTERM on Linux, start --show-cmd prints a PowerShell
+# or a bash command.
 #
 #   python server_console.py <Tab>                      the actions
 #   python server_console.py start <Tab>                the servers
