@@ -11,6 +11,7 @@
 #   node server\cli.ts info <Tab>                  the notes, dir by dir
 #   node server\cli.ts tags <Tab>                  list, find, set, merge
 #   node server\cli.ts stats --category <Tab>      the groups of the same tags.json; --period
+#   node server\cli.ts related <Tab>               the notes; without one, how all are connected
 #   .\run.ps1 -<Tab>                               only in the project: run is a common name
 #   python scripts\playtest.py --only <Tab>        the groups of checks; bench.py --only its parts, --note the notes
 #
@@ -175,6 +176,11 @@ Register-CustomCompletion @{
             )
             Positional = @{ Arg = 'folder'; Max = 1 }
         }
+        related = @{
+            Help       = 'the notes next to one, or how all are connected'
+            Options    = @(@{ Short = 'n'; Long = 'limit'; Arg = 'limit'; Help = 'how many at most' })
+            Positional = @{ Arg = 'note'; Max = 1 }
+        }
         state   = @{ Help = 'the state files: counts and problems' }
         tags    = @{
             Help       = 'the vocabulary, and a note''s tags'
@@ -296,7 +302,7 @@ Register-CustomCompletion @{
     SourceInRoot  = $true
     GivenValues   = @{
         note   = { param($ctx) if ($env:my_notes_path) { Get-PathValues $ctx.Word -Filter '*.md' -Base $env:my_notes_path } }
-        only   = { param($ctx) Get-CommaListValues $ctx.Word @((New-CompletionValue 'notes' 'opening and scrolling a note'), (New-CompletionValue 'list' 'filters and the search'), (New-CompletionValue 'statistics' 'the charts')) }
+        only   = { param($ctx) Get-CommaListValues $ctx.Word @((New-CompletionValue 'notes' 'opening and scrolling a note'), (New-CompletionValue 'list' 'filters and the search'), (New-CompletionValue 'statistics' 'the charts'), (New-CompletionValue 'graph' 'opening the graph and dragging in it')) }
         rounds = [ordered]@{ '3' = 'quick'; '7' = '7'; '15' = 'steadier' }
         notes  = '<dir>'
         dir    = '<dir>'
