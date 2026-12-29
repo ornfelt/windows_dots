@@ -4,7 +4,8 @@
 # the phone); ClaudeHooks' push_config.py (its secret and ntfy topic onto the phone). Also, in the 2026
 # dir itself, build_android_apps.py (builds, installs and briefly tests the gfx apps; --apps takes 'all'
 # or the app dirs of its APPS table, comma separated), build_install_apps.py (builds every app, gfx or not,
-# and installs it on the phone; --apps takes the app dirs), phone_ui.py (reads and taps the app in front on
+# and installs it on the phone; --apps takes the app dirs), setup_android_build.py (the Gradle and SDK
+# packages those builds need and this PC lacks; --install gets them), phone_ui.py (reads and taps the app in front on
 # the phone, one step a run) and kill_adb.ps1 (lists the adb processes, kills
 # them after a yes; Windows only, so no .zsh twin). The .zsh twin (android_tools.zsh) covers the other apps' scripts on Linux; the
 # completions-sweep adds them here. The shape is described in _lib.ps1; the options are read from each
@@ -23,6 +24,7 @@
 #   python build_android_apps.py --backend <Tab>  gles3 / vk / both
 #   python build_install_apps.py --apps <Tab>   PcRemote / geo-quiz-android / wc-android / ... (a,b: comma list)
 #   python build_install_apps.py --serial <Tab> the devices of a running adb
+#   python setup_android_build.py --<Tab>       --apps, --install, --sdk, --java-home, ...; --apps as above
 #   python phone_ui.py <Tab>                    nodes / tap / scroll-to / start / back / shot
 #   python phone_ui.py start <Tab>              the applicationIds of the apps here
 #   kill_adb -<Tab>                             -Adb, -Name, -Yes, -List, -NoKillServer, -Debug
@@ -184,6 +186,28 @@ Register-CustomCompletion @{
     GivenOptions  = @()
     Load          = $ScriptSpecLoad
     Launchers     = @(New-PythonLauncher -Script $allAppsScript -Named)
+}
+
+# setup_android_build.py in the 2026 dir: the same --apps
+$setupBuildScript = 'setup_android_build.py'
+Register-CustomCompletion @{
+    Commands      = @('setup_android_build')
+    ProjectMarker = @($setupBuildScript)
+    ProjectDir    = $androidAppsDir
+    IgnoreCase    = $false
+    Title         = 'setup_android_build'
+    Source        = $setupBuildScript
+    SourceInRoot  = $true
+    GivenValues   = @{
+        apps        = New-CommaListSource $myJavaAppValues
+        sdk         = '<dir>'
+        'java-home' = '<dir>'
+        dir         = '<dir>'
+    }
+    GivenHelp     = @{}
+    GivenOptions  = @()
+    Load          = $ScriptSpecLoad
+    Launchers     = @(New-PythonLauncher -Script $setupBuildScript -Named)
 }
 
 # The applicationIds of the apps in the 2026 dir (their gradle files), the app dir as the help, and
