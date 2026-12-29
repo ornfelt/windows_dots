@@ -119,6 +119,7 @@ Register-GeoQuizAppScript 'scripts/playtest.py' -Python @{
     site     = '<dir>'
     only     = New-CommaListSource $mdReaderAppChecks
     shots    = '<dir>'
+    themes   = New-CommaListSource { New-CompletionValue 'dark' 'gruvbox dark'; New-CompletionValue 'light' 'gruvbox light' }
     notes    = '<dir>'
 } @mdReaderApp
 
