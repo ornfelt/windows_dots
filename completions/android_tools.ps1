@@ -2,8 +2,9 @@
 # (GeoQuest, the phone half of the geo-quiz site): scripts\build_install.ps1, sync_data.py (the site's
 # data bundle into the apk or onto the phone) and push_config.py (the target PCs, port and token onto
 # the phone); md-reader-android's (Md Reader, the phone half of the md-reader site): scripts\build_install.ps1,
-# sync_data.py (the note page into the apk, the notes onto the phone) and scripts\playtest.py (drives the app
-# on the emulator); ClaudeHooks' push_config.py (its secret and ntfy topic onto the phone). Also, in the 2026
+# sync_data.py (the note page into the apk, the notes onto the phone), push_config.py (the PCs, port and token onto
+# the phone), scripts\playtest.py and scripts\sync_playtest.py (drive the app on the emulator, the second one with a
+# PC of its own); ClaudeHooks' push_config.py (its secret and ntfy topic onto the phone). Also, in the 2026
 # dir itself, build_android_apps.py (builds, installs and briefly tests the gfx apps; --apps takes 'all'
 # or the app dirs of its APPS table, comma separated), build_install_apps.py (builds every app, gfx or not,
 # and installs it on the phone; --apps takes the app dirs), setup_android_build.py (the Gradle and SDK
@@ -19,6 +20,7 @@
 #   python sync_data.py --<Tab>                 --assets, --push, --fixtures, --check, ...
 #   python sync_data.py --serial <Tab>          the devices of a running adb
 #   python scripts\playtest.py --only <Tab>     md-reader-android's checks: library / place / bar / ... (a,b too)
+#   python scripts\sync_playtest.py --only <Tab>  its checks with a PC: update / save / lost / ... (a,b too)
 #   python push_config.py --via <Tab>           auto / internal / external
 #   python push_config.py --port <Tab>          pc_remote's port
 #   python push_config.py --ntfy <Tab>          on / off / keep (in a ClaudeHooks clone)
@@ -37,7 +39,7 @@
 # clone of geo-quiz-android or md-reader-android (their markers), PcRemote's keep the plain file completion. No helper offers a
 # host address, a PC name or the token.
 
-$geoQuizAppMarker = @('sync_data.py', 'push_config.py', 'scripts/build_install.ps1')
+$geoQuizAppMarker = @('sync_data.py', 'push_config.py', 'app/src/main/java/com/jonas/geoquiz')
 $mdReaderAppMarker = @('sync_data.py', 'scripts/playtest.py', 'app/src/main/java/com/jonas/mdreader')
 $geoQuizAppPort = [ordered]@{ '8799' = 'pc_remote''s port' }
 $androidEmulatorSerial = 'emulator-5554'
@@ -112,15 +114,31 @@ Register-GeoQuizAppScript 'sync_data.py' -Python @{
     notes    = '<dir>'
     serial   = $serialValues
 } @mdReaderApp
+Register-GeoQuizAppScript 'push_config.py' -Python @{
+    pcremote_pos = '<dir>'
+    pcremote     = '<dir>'
+    serial       = $serialValues
+    port         = $geoQuizAppPort
+} @mdReaderApp
 $mdReaderAppChecks = { param($ctx) if ($ctx.Root) { Get-PyTable (Join-Path $ctx.Root 'scripts/playtest.py') 'CHECKS' | ForEach-Object { New-CompletionValue $_.Value "the $($_.Value) checks" } } }
+$mdReaderAppThemes = { New-CompletionValue 'dark' 'gruvbox dark'; New-CompletionValue 'light' 'gruvbox light' }
 Register-GeoQuizAppScript 'scripts/playtest.py' -Python @{
     emulator = $serialValues
     serial   = $serialValues
     site     = '<dir>'
     only     = New-CommaListSource $mdReaderAppChecks
     shots    = '<dir>'
-    themes   = New-CommaListSource { New-CompletionValue 'dark' 'gruvbox dark'; New-CompletionValue 'light' 'gruvbox light' }
+    themes   = New-CommaListSource $mdReaderAppThemes
     notes    = '<dir>'
+} @mdReaderApp
+$mdReaderSyncChecks = { param($ctx) if ($ctx.Root) { Get-PyTable (Join-Path $ctx.Root 'scripts/sync_playtest.py') 'CHECKS' | ForEach-Object { New-CompletionValue $_.Value "the $($_.Value) checks" } } }
+Register-GeoQuizAppScript 'scripts/sync_playtest.py' -Python @{
+    emulator = $serialValues
+    serial   = $serialValues
+    site     = '<dir>'
+    only     = New-CommaListSource $mdReaderSyncChecks
+    shots    = '<dir>'
+    theme    = $mdReaderAppThemes
 } @mdReaderApp
 
 # ClaudeHooks' push_config.py: found by its own markers, so PcRemote's and geo-quiz-android's script of the
