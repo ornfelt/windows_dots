@@ -48,6 +48,7 @@ $mangosClassicCsApps = @(
         Name = 'realmd'; Dir = 'src/Realmd'
         Options = @(
             @{ Short = 'c'; Long = 'config'; Arg = 'conf'; Help = 'the configuration file (default realmd.conf)' }
+            @{ Short = 'h'; Long = 'help'; Help = 'print the usage' }
             @{ Short = 'v'; Long = 'version'; Help = 'print the version and exit' }
             @{ Long = 's'; Arg = 'service'; Help = 'the service command' }
         )
