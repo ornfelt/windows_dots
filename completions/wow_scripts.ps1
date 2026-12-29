@@ -1,7 +1,8 @@
 # The WoW server and client scripts in my_scripts: .mangos, .mangos_update, .cmangos_update, .acore,
 # .acore_update, .tcore, .wow, .wowbot, .mw, .wow_wtf_fix, .wow_wtf_update, .wow_wtf_sync, .playermap, .mpq_server,
 # wow_autoplay's fps_summary.py and play_sample.py, and my_notes' cleanup_addons.py,
-# generate_new_handynotes_coords.py, check_handynotes_in_game.py and export_wander_nodes.py.
+# generate_new_handynotes_coords.py, check_handynotes_in_game.py, export_wander_nodes.py, visual_map.py and
+# check_visual_map_in_game.py.
 #
 #   .mangos <Tab>                   the vanilla and tbc servers
 #   .wow_wtf_sync classic -f <Tab>  the accounts of that version
@@ -89,6 +90,21 @@ Register-ScriptCompletion -Source '{my_notes_path}/sql/wow/auto_create/export_wa
     flavor         = [ordered]@{ acore = 'acore_world'; tcore = 'world' }
     'cmd-shell'    = $NodeScriptShells
 } -Help @{ out_positional = 'the dump to write' }
+
+# the spell visual map
+Register-ScriptCompletion -Source '{my_notes_path}/sql/wow/visual_map/visual_map.py' -Values @{
+    action      = [ordered]@{ status = 'is it in the database'; up = 'add it'; down = 'remove it'; test = 'try both on a copy' }
+    out         = '<file>'
+    'data-dir'  = '<dir>'
+    'wow-dir'   = '<dir>'
+    config      = '<file>'
+    'cmd-shell' = $NodeScriptShells
+}
+Register-ScriptCompletion -Source '{my_notes_path}/sql/wow/visual_map/check_visual_map_in_game.py' -Values @{
+    server    = [ordered]@{ trinitycore = ''; azerothcore = '' }
+    'wow-dir' = '<dir>'
+    config    = '<file>'
+}
 
 # --- WTF -----------------------------------------------------------------------------------------
 
