@@ -1,6 +1,6 @@
 # The WoW server and client scripts in my_scripts: .mangos, .mangos_update, .cmangos_update, .acore,
 # .acore_update, .tcore, .wow, .wowbot, .mw, .wow_wtf_fix, .wow_wtf_update, .wow_wtf_sync, .playermap, .mpq_server,
-# and wow_autoplay's fps_summary.py and play_sample.py.
+# wow_autoplay's fps_summary.py and play_sample.py, and my_notes' cleanup_addons.py.
 #
 #   .mangos <Tab>                   the vanilla and tbc servers
 #   .wow_wtf_sync classic -f <Tab>  the accounts of that version
@@ -38,6 +38,30 @@ Register-ScriptCompletion -Source '{code_root_dir}/dev/wow/my_wow/c#/wow_autopla
     server   = [ordered]@{ vmangos = ''; mangoszero = ''; 'mangos-classic' = ''; 'mangos-tbc' = ''; azerothcore = ''; trinitycore = '' }
     interval = [ordered]@{ '15' = 'the default'; '5' = ''; '30' = '' }
 } -Help @{ plays = 'an activity: character:mode[:what]' }
+
+# --- {my_notes_path}/scripts/wow -------------------------------------------------------------------
+
+# the addons in --wow-dir's client, else in the --expansion's one; Blizzard's own are protected by the script
+function Get-CleanupAddonNames {
+    param($Ctx)
+    $words = @($Ctx.Words)
+    $dir = $null; $expansion = 'wotlk'
+    for ($i = 0; $i -lt $words.Count; $i++) {
+        $name, $value = "$($words[$i])" -split '=', 2
+        if ($null -eq $value -and $i + 1 -lt $words.Count) { $value = "$($words[$i + 1])" }
+        if ($name -eq '--wow-dir') { $dir = $value } elseif ($name -in '-x', '--expansion') { $expansion = $value }
+    }
+    if (-not $dir) { $dir = switch ($expansion) { 'tbc' { $env:wow_tbc_dir } 'classic' { $env:wow_classic_dir } default { $env:wow_dir } } }
+    if ($dir) { Get-ChildDirValues (Join-Path $dir 'Interface/AddOns') -Help 'addon' | Where-Object { $_.Value -notlike 'Blizzard_*' } }
+}
+$CleanupAddonNames = { param($ctx) Get-CleanupAddonNames $ctx }
+Register-ScriptCompletion -Source '{my_notes_path}/scripts/wow/cleanup_addons.py' -Values @{
+    names         = $CleanupAddonNames
+    keep          = $CleanupAddonNames
+    expansion     = [ordered]@{ wotlk = '3.3.5a'; tbc = '2.4.3'; classic = '1.12.1' }
+    'wow-dir'     = '<dir>'
+    'repo-addons' = '<dir>'
+} -Help @{ names = 'an addon to remove (or a wildcard)' }
 
 # --- WTF -----------------------------------------------------------------------------------------
 
