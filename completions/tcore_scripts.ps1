@@ -1,5 +1,6 @@
 # The TrinityCore (+ NPCBots) setup scripts of {my_notes_path}: tcore_db_setup.py
 # (sql/wow/auto_create: the databases, the TDB world dump, characters_playermap),
+# throwaway_mysql.py (there too: a private, empty mysql server to try them on),
 # prepare_tcore_extraction.py and finish_tcore_extraction.py (scripts/wow/tcore: the extractors into
 # the client dir, the extracted data out of it). The shape is described in _lib.ps1; the options
 # mirror each script's argparse.
@@ -16,6 +17,7 @@
 $tcoreDbSetupScript = 'tcore_db_setup.py'
 $tcorePrepareScript = 'prepare_tcore_extraction.py'
 $tcoreFinishScript = 'finish_tcore_extraction.py'
+$throwawayMysqlScript = 'throwaway_mysql.py'
 $tcoreCreateSql = 'sql/create/create_mysql.sql'
 
 # The trinitycore checkouts under {code_root_dir}/dev/cpp
@@ -72,6 +74,30 @@ Register-CustomCompletion @{
 }
 
 Register-CustomCompletion @{
+    Commands      = @('throwaway_mysql')
+    ProjectMarker = @($throwawayMysqlScript, $tcoreDbSetupScript)
+    Title         = 'throwaway_mysql'
+    Launchers     = @(New-PythonLauncher -Script $throwawayMysqlScript -Named)
+    Options       = @(
+        @{ Long = 'dir'; Arg = 'dir'; Help = 'its dir (named form of the second positional)' }
+        @{ Long = 'port'; Arg = 'port'; Help = 'its port, for start' }
+        @{ Long = 'delete'; Help = 'stop: delete its dir too (asks first)' }
+        @{ Short = 'y'; Long = 'yes'; Help = 'answer the confirmation with yes' }
+        @{ Long = 'show-cmd'; Help = 'start: print the commands instead of running them' }
+        @{ Short = 'h'; Long = 'help'; Help = 'the help' }
+    )
+    Positional    = @(
+        @{ Arg = 'action'; Max = 1 }
+        @{ Arg = 'dir'; Max = 1; ExcludedBy = @('dir') }
+    )
+    Values        = @{
+        action = [ordered]@{ start = 'make and start it'; stop = 'stop it'; status = 'is it running'; env = 'the variables that point the scripts at it' }
+        dir    = '<dir>'
+        port   = [ordered]@{ '3399' = 'the default' }
+    }
+}
+
+Register-CustomCompletion @{
     Commands      = @('prepare_tcore_extraction')
     ProjectMarker = @($tcorePrepareScript, $tcoreFinishScript)
     Title         = 'prepare_tcore_extraction'
@@ -81,6 +107,7 @@ Register-CustomCompletion @{
         @{ Long = 'repo-dir'; Arg = 'repo'; Help = 'only search this trinitycore source tree' }
         @{ Long = 'source-dir'; Arg = 'dir'; Help = 'copy the extractors from this dir' }
         @{ Long = 'allow-non-release'; Help = 'Debug and RelWithDebInfo extractors too' }
+        @{ Long = 'with-custom-patches'; Help = 'the custom patches (Data/patch-a.mpq, ...) too' }
         @{ Long = 'case-sensitive'; Help = 'match names exactly' }
         @{ Long = 'no-recursive'; Help = 'the default build layout only' }
         @{ Short = 'n'; Long = 'dry-run'; Help = 'report what would be copied' }
