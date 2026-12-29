@@ -1,5 +1,6 @@
 # The WoW server and client scripts in my_scripts: .mangos, .mangos_update, .cmangos_update, .acore,
-# .acore_update, .tcore, .wow, .wowbot, .mw, .wow_wtf_fix, .wow_wtf_update, .wow_wtf_sync, .playermap, .mpq_server.
+# .acore_update, .tcore, .wow, .wowbot, .mw, .wow_wtf_fix, .wow_wtf_update, .wow_wtf_sync, .playermap, .mpq_server,
+# and wow_autoplay's fps_summary.py.
 #
 #   .mangos <Tab>                   the vanilla and tbc servers
 #   .wow_wtf_sync classic -f <Tab>  the accounts of that version
@@ -26,6 +27,11 @@ Register-WordCompletion -Name wowbot -First ([ordered]@{ remote = 'any word: sta
 Register-ScriptCompletion -Name mw -Source '{code_root_dir}/dev/wow/my_wow/cd_and_print.ps1' -Values @{
     Language = [ordered]@{ c = 'C'; cpp = 'C++ (c++)'; cs = 'C# (c#)'; go = 'Go'; java = 'Java'; py = 'Python (python)'; rs = 'Rust (rust)' }
 } -Help @{ Language = 'the language of the project' }
+
+Register-ScriptCompletion -Source '{code_root_dir}/dev/wow/my_wow/c#/wow_autoplay/fps_summary.py' -Values @{
+    journal = '<file>'; path = '<file>'; target = [ordered]@{ '60' = ''; '144' = ''; '240' = '' }
+    runs    = [ordered]@{ last = 'the last run in the journal'; all = 'every run, a line each'; '1' = 'the first run' }
+} -Help @{ journal = 'the fps journal (csv)' }
 
 # --- WTF -----------------------------------------------------------------------------------------
 
