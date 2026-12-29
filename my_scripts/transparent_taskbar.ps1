@@ -92,7 +92,7 @@ $TaskbarStyleEnabled = $true
 # $true: my own DLL paints it. $false: TranslucentTB does
 $TaskbarUseCustomDll = $true
 # $true: solid $GruvboxDark. $false: $Transparent
-$TaskbarGruvbox = $false
+$TaskbarGruvbox = $true
 
 # The colours, #RRGGBBAA (AA 00: fully transparent, FF: solid)
 $Transparent = '#00000000'
