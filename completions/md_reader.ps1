@@ -12,8 +12,10 @@
 #   node server\cli.ts tags <Tab>                  list, find, set, merge
 #   node server\cli.ts stats --category <Tab>      the groups of the same tags.json; --period
 #   node server\cli.ts related <Tab>               the notes; without one, how all are connected
+#   node server\cli.ts read-version <Tab>          the notes; export has only options
 #   .\run.ps1 -<Tab>                               only in the project: run is a common name
 #   python scripts\playtest.py --only <Tab>        the groups of checks; bench.py --only its parts, --note the notes
+#   python scripts\test_pc_routes.py --<Tab>       --real, --bg, --port, ...
 #
 # The .zsh twin has run.sh, whose options are written --no-open; run.ps1 takes both styles.
 
@@ -22,6 +24,7 @@ $mdReaderDir = 'dev/x/utils/md/md-reader'
 $mdReaderNotes = @{ Long = 'notes'; Arg = 'dir'; Help = 'the notes repo (else $env:my_notes_path)' }
 $mdReaderCache = @{ Long = 'cache'; Arg = 'dir'; Help = 'where md-reader keeps its cache' }
 $mdReaderJson = @{ Long = 'json'; Help = 'the result as json' }
+$mdReaderPhone = @{ Long = 'phone'; Help = 'only what a phone shows (its own ignore rules count too)' }
 $mdReaderHelp = @{ Short = 'h'; Long = 'help'; Help = 'the help' }
 $mdReaderPorts = [ordered]@{ '5070' = 'the default'; '5071' = 'one for a test'; '0' = 'any free one' }
 
@@ -102,6 +105,7 @@ $mdReaderValues = @{
     rules   = { param($ctx) Get-CommaListValues $ctx.Word @(Get-MdReaderRules $ctx) }
     note    = { param($ctx) if ($env:my_notes_path) { Get-PathValues $ctx.Word -Filter '*.md' -Base $env:my_notes_path } }
     folder  = { param($ctx) if ($env:my_notes_path) { Get-PathValues $ctx.Word -Dirs -Base $env:my_notes_path } }
+    version = [ordered]@{ en = 'read in English'; sv = 'read in Swedish' }
     verify  = {
         param($ctx)
         if ($env:my_notes_path) { Get-PathValues $ctx.Word -Filter '*.md' -Base $env:my_notes_path }
@@ -126,7 +130,7 @@ Register-CustomCompletion @{
     RequireRoot   = $true
     Title         = 'md-reader'
     Launchers     = @(New-NodeLauncher -Script 'cli.ts')
-    Options       = @($mdReaderHelp, $mdReaderNotes, $mdReaderCache, $mdReaderJson)
+    Options       = @($mdReaderHelp, $mdReaderNotes, $mdReaderCache, $mdReaderPhone, $mdReaderJson)
     Values        = $mdReaderValues
     Subcommands   = [ordered]@{
         list    = @{
@@ -195,6 +199,22 @@ Register-CustomCompletion @{
                 @{ Long = 'device'; Arg = 'device'; Help = 'the phone they come from' }
                 @{ Long = 'sync-id'; Arg = 'id'; Help = 'the same again for a retry' }
             )
+        }
+        export  = @{
+            Help    = 'the notes as a phone takes them along: number, size and hash'
+            Options = @(
+                @{ Short = 'o'; Long = 'out'; Arg = 'dir'; Help = 'writes them there, a new or empty dir' }
+                @{ Long = 'have'; Arg = 'hash'; Help = 'not when it is this one' }
+                @{ Long = 'pull'; Help = 'git pull first, only forward' }
+            )
+        }
+        'read-version' = @{
+            Help       = 'what changed in a note since a version of it'
+            Options    = @(
+                @{ Long = 'from'; Arg = 'blob'; Help = 'that version, a blob id' }
+                @{ Long = 'lang'; Arg = 'version'; Help = 'the language it was read in' }
+            )
+            Positional = @{ Arg = 'note'; Max = 1 }
         }
     }
 }
@@ -267,6 +287,24 @@ function Get-MdReaderChecks {
             foreach ($m in [regex]::Matches([IO.File]::ReadAllText($file), '(?m)^async def check_(\w+)')) { New-CompletionValue $m.Groups[1].Value ([IO.Path]::GetFileName($file)) }
         }
     }
+}
+
+Register-CustomCompletion @{
+    Commands      = @('test_pc_routes')
+    ProjectMarker = $mdReaderMarker
+    RequireRoot   = $true
+    Title         = 'md-reader''s test_pc_routes.py'
+    Launchers     = @(New-PythonLauncher -Script 'test_pc_routes.py' -Named)
+    Source        = 'scripts/test_pc_routes.py'
+    SourceInRoot  = $true
+    GivenValues   = @{
+        port = [ordered]@{ '8814' = 'the default'; '8815' = 'another one' }
+        bg   = '<dir>'
+        dir  = '<dir>'
+    }
+    GivenHelp     = @{}
+    GivenOptions  = @()
+    Load          = $ScriptSpecLoad
 }
 
 $mdReaderThemes = @((New-CompletionValue 'dark' 'gruvbox dark'), (New-CompletionValue 'light' 'gruvbox light'))

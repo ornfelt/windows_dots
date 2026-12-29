@@ -2,6 +2,7 @@
 # pc_remote_lan.py (the listener for a PC with neither tailscale nor ntfy, reached through a
 # bridge), pc_remote_versions.py (does every PC's listener run the latest code),
 # geoquiz_remote.py (the /geoquiz routes' module, run alone it shows what they answer),
+# mdreader_remote.py (the same for /mdreader, the Md Reader app's routes),
 # apps_remote.py (the phone apps' build stamps against my_java; run alone, over adb) and
 # test_apps_remote.py (its message on a harness listener). The shape is
 # described in _lib.ps1; the options mirror each script's build_parser().
@@ -17,6 +18,7 @@
 #   python pc_remote_lan.py --bind <Tab>                 this PC's LAN addresses
 #   python pc_remote_versions.py <Tab>                   the PCs of pc_labels.txt
 #   python geoquiz_remote.py <Tab>                       info / stats (what the /geoquiz routes answer), a dir
+#   python mdreader_remote.py <Tab>                      info / diff (what the /mdreader routes answer), a dir
 #   python apps_remote.py --package <Tab>                the applicationIds of the apps in my_java/2026
 #   python apps_remote.py --serial <Tab>                 the devices of a running adb
 #   python test_apps_remote.py --<Tab>                   --port, --adb, --no-fetch, ...
@@ -347,6 +349,37 @@ Register-CustomCompletion @{
     Values        = @{
         word     = { param($ctx) Get-GeoQuizRemoteWords $ctx }
         checkout = '<dir>'
+    }
+}
+
+Register-CustomCompletion @{
+    Commands      = @('mdreader_remote')
+    ProjectMarker = @($pcRemoteScript)
+    Title         = 'mdreader_remote'
+    Launchers     = @(New-PythonLauncher -Script 'mdreader_remote.py' -Named)
+    Options       = @(
+        $pcRemoteHelp
+        @{ Short = 'n'; Long = 'notes'; Arg = 'dir'; Help = 'the notes repo (as the positional; default {my_notes_path})' }
+        @{ Short = 'c'; Long = 'checkout'; Arg = 'dir'; Help = 'the md-reader dir (default: {code_root_dir}/dev/x/utils/md/md-reader)' }
+        @{ Long = 'note'; Arg = 'note'; Help = 'diff: the note' }
+        @{ Long = 'from'; Arg = 'blob'; Help = 'diff: the blob id of the version that was read' }
+        @{ Long = 'lang'; Arg = 'lang'; Help = 'diff: its language' }
+        @{ Long = 'json'; Help = 'print the answer as json' }
+        @{ Short = 'd'; Long = 'debug'; Aliases = @('--show-cmd'); Help = 'print the equivalent shell command, run nothing' }
+    )
+    Positional    = @{ Arg = 'word'; Max = 2 }
+    Values        = @{
+        word = {
+            param($ctx)
+            if (-not ($ctx.Words | Where-Object { $_ -in 'info', 'diff' })) {
+                New-CompletionValue 'info' 'what /mdreader/info answers (the default)'
+                New-CompletionValue 'diff' 'what /mdreader/diff answers'
+            }
+            Get-PathValues $ctx.Word -Dirs
+        }
+        note = { param($ctx) if ($env:my_notes_path) { Get-PathValues $ctx.Word -Filter '*.md' -Base $env:my_notes_path } }
+        lang = [ordered]@{ en = 'in English'; sv = 'in Swedish' }
+        dir  = '<dir>'
     }
 }
 
