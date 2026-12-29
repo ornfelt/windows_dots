@@ -30,6 +30,7 @@ for by name.
 | `confirmation-prompt` | The user asked for a yes/no confirmation in a script or code change. | `y`/`yes` case insensitive means go ahead; anything else, including empty, means no. |
 | `project-logging` | Creating a project of several files where logging is useful. | A `Log` module modelled on the reference implementations bundled with the skill (C, C#, Java, Go, Python, Rust); other languages replicate `Log.cs`. |
 | `preprocessor-directives` | Adding a preprocessor directive, definition or conditional-compilation flag. | Directives in C/C++/C#, cargo features in Rust, build tags in Go, a static const class in Java/Python and similar. |
+| `multi-version-support` | Code, a script or a build has to change because of the installed .NET / Java / PowerShell / Android SDK / ... version, picking a project's version, Android build scripts, a new build / run script. | Support both versions instead of porting to the installed one, a modern (LTS) version and its features, fast version checks, fixes that don't break other PCs or OSes, `run-<name>.ps1` + `.sh` pairs. |
 | `shell-completions` | A new project exe / launcher (`dotnet run`, `cargo run`, `go run`, `python`, a build script), script or profile / .zshrc alias, or new / changed args in one. | A tab completion file for both shells, `{ps_profile_path}/completions/<name>.ps1` and dotfiles `.config/zsh/completions/<name>.zsh`, on the shared libs there: every arg with value helpers, OS-specific args per OS (`.ps1` + `.sh` pairs read both), paths by markers and `code_root_dir` / `my_notes_path` / `ps_profile_path`, never exact. |
 
 `project-logging`'s references are copies of real Log sources in gfx / my_wow:
@@ -106,6 +107,30 @@ python build_android_apps.py --apps all --smoke
 - The results as `#` comments (what passed / failed, counts, where the full output is), not the full output, and a
   `=>` line with the conclusion that matters later.
 - No secrets or personal data in it: the log is committed.
+
+# Support several versions, not just the installed one
+
+When some code or script needs to change because of the .NET, Java, PowerShell, ... version, or the C# / C++ / ...
+language version, try to adjust it so that both versions work, instead of porting it to the installed version. If both
+can't be supported from an architecture standpoint, check with me before changing it. The `multi-version-support` skill
+has the details. These rules aren't strict: follow them to a reasonable degree.
+
+- Use a modern (LTS) version for projects unless explicitly told otherwise, and its new features where appropriate:
+  dependency injection, pattern matching, `Directory.Packages.props`, and similar in other languages.
+- A project supports .NET 8 and the PC has .NET 9: go ahead and add .NET 9 to the csproj, so that both are supported.
+  A project only has .NET 10 and the PC only has .NET 9: ask me whether .NET can be upgraded on the PC or the csproj
+  altered to support both. The same approach goes for other languages.
+- A version check should be fast: preprocessor directives when possible (`#if NET10_0_OR_GREATER` ... `#else`), otherwise
+  a constant or a value that is read only once.
+- **Android apps**: I have different versions of Android Studio and the SDK on my PCs, and change phone every now and
+  then. All my apps should work on as many Android versions as possible, with build scripts that work on both Windows
+  and Linux and with as many Android Studio / SDK versions as possible.
+- Existing build scripts, for Android and other things, might only have been tested on other PCs. Adapt a fix for the
+  current PC so that it doesn't break them on other PCs or the other OS.
+- **Build / run scripts**: where the build needs some configuration or dependencies, or where an alias (`.zshrc` /
+  PowerShell profile) should always run the latest version, I have a `.ps1` + `.sh` pair with args for building and
+  running, or only rebuilding. Follow `{code_root_dir}/dev/c/WecTerm/run-custom-wecterm.ps1` / `.sh` and
+  `{code_root_dir}/dev/rs/rim/run-rim.ps1` / `.sh` when a project needs one.
 
 # Code dirs renamed (2026-12-12/13)
 
