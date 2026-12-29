@@ -7,6 +7,7 @@
 # (scripts/wes/wezterm_mds, {ps_profile_path}/wezterm). The .zsh twin
 # (notes_tools.zsh) covers more tools of scripts/; the completions-sweep adds them here.
 # vim/test_nvim_branch.py: builds and tests a branch of the neovim checkout for a PR.
+# disk/disk_cleanup.py: what can be deleted to free disk space, and why.
 # The shape is described in _lib.ps1; the options mirror the scripts' argparse (every switch
 # has a --no- twin).
 #
@@ -18,6 +19,7 @@
 #   python test_nvim_branch.py <Tab>                the branches of the neovim checkout, then its spec files
 #   python test_nvim_branch.py --old <Tab>          Vim's own tests in the checkout
 #   python shell_scripts_to_lf.py -<Tab>            the options (the positional: repos or dirs of them)
+#   python disk_cleanup.py --cmds <Tab>             the groups whose delete commands it prints
 #   .\move_env_to_user.ps1 -Names <Tab>              the names env_vars_setup.txt manages (never a value)
 #
 # The launchers are -Named: python's own completion stays for the other scripts of scripts/vim and wes.
@@ -199,6 +201,36 @@ Register-CustomCompletion @{
         dir   = '<dir>'
         jobs  = [ordered]@{ '1' = 'one repo at a time'; '6' = 'the default'; '12' = 'more at a time' }
         shell = [ordered]@{ powershell = 'the default on Windows'; bash = 'Git Bash' }
+    }
+}
+
+Register-CustomCompletion @{
+    Commands      = @('disk_cleanup')
+    ProjectMarker = @('disk_cleanup.py')
+    Title         = 'disk_cleanup'
+    Launchers     = @(New-PythonLauncher -Script 'disk_cleanup.py' -Named)
+    Options       = @(
+        @{ Short = 'h'; Long = 'help'; Help = 'the help' }
+        @{ Long = 'path'; Arg = 'dir'; Help = 'where to look for build dirs (named form of the positional)'; Repeat = $true }
+        @{ Long = 'only'; Arg = 'parts'; Help = 'only these parts, comma separated' }
+        @{ Long = 'min-size'; Arg = 'mb'; Help = 'leave out smaller dirs' }
+        @{ Long = 'stale-days'; Arg = 'days'; Help = 'a build is old from this age, with --stale-commits' }
+        @{ Long = 'stale-commits'; Arg = 'commits'; Help = '... and this many commits since' }
+        @{ Long = 'old-days'; Arg = 'days'; Help = 'old from this age with any commit since' }
+        @{ Long = 'big'; Arg = 'count'; Help = 'also the biggest other dirs in the home dir' }
+        @{ Long = 'cmds'; Arg = 'groups'; Help = 'print the delete commands of these groups instead' }
+        @{ Long = 'json'; Help = 'print every row as json' }
+        @{ Long = 'show-cmd'; Help = 'print shell commands for the raw sizes only' }
+    )
+    Positional    = @{ Arg = 'dir'; Max = 99 }
+    Values        = @{
+        dir     = '<dir>'
+        parts   = [ordered]@{ caches = 'the known caches'; builds = 'build, log and capture dirs'; clones = 'second clones of a repo' }
+        groups  = [ordered]@{ recommended = 'safe to delete'; 'recommended,more' = 'also what costs a rebuild or a download'; look = 'what to check first' }
+        mb      = [ordered]@{ '20' = 'small ones too'; '100' = 'the default'; '500' = 'only the big ones'; '1000' = 'from about 1 GB' }
+        days    = [ordered]@{ '7' = 'a week'; '14' = 'two weeks'; '30' = 'a month'; '45' = 'six weeks'; '90' = 'three months' }
+        commits = [ordered]@{ '10' = 'stricter'; '20' = 'the default'; '50' = 'only what is far behind' }
+        count   = [ordered]@{ '10' = 'the biggest few'; '20' = 'some more'; '40' = 'a long list' }
     }
 }
 
