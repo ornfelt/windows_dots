@@ -1,7 +1,9 @@
 # The scripts of the Android apps in {code_root_dir}/dev/java/my_java/2026. For now geo-quiz-android's
 # (GeoQuest, the phone half of the geo-quiz site): scripts\build_install.ps1, sync_data.py (the site's
 # data bundle into the apk or onto the phone) and push_config.py (the target PCs, port and token onto
-# the phone); ClaudeHooks' push_config.py (its secret and ntfy topic onto the phone). Also, in the 2026
+# the phone); md-reader-android's (Md Reader, the phone half of the md-reader site): scripts\build_install.ps1,
+# sync_data.py (the note page into the apk, the notes onto the phone) and scripts\playtest.py (drives the app
+# on the emulator); ClaudeHooks' push_config.py (its secret and ntfy topic onto the phone). Also, in the 2026
 # dir itself, build_android_apps.py (builds, installs and briefly tests the gfx apps; --apps takes 'all'
 # or the app dirs of its APPS table, comma separated), build_install_apps.py (builds every app, gfx or not,
 # and installs it on the phone; --apps takes the app dirs), setup_android_build.py (the Gradle and SDK
@@ -16,6 +18,7 @@
 #   scripts\build_install.ps1 -Serial <Tab>     the devices of a running adb
 #   python sync_data.py --<Tab>                 --assets, --push, --fixtures, --check, ...
 #   python sync_data.py --serial <Tab>          the devices of a running adb
+#   python scripts\playtest.py --only <Tab>     md-reader-android's checks: library / place / bar / ... (a,b too)
 #   python push_config.py --via <Tab>           auto / internal / external
 #   python push_config.py --port <Tab>          pc_remote's port
 #   python push_config.py --ntfy <Tab>          on / off / keep (in a ClaudeHooks clone)
@@ -31,10 +34,11 @@
 #   kill_adb -Name <Tab>                        adb / fastboot
 #
 # PcRemote has a build_install.ps1 and a push_config.py too, with other args: these complete only in a
-# clone of geo-quiz-android (its markers), PcRemote's keep the plain file completion. No helper offers a
+# clone of geo-quiz-android or md-reader-android (their markers), PcRemote's keep the plain file completion. No helper offers a
 # host address, a PC name or the token.
 
 $geoQuizAppMarker = @('sync_data.py', 'push_config.py', 'scripts/build_install.ps1')
+$mdReaderAppMarker = @('sync_data.py', 'scripts/playtest.py', 'app/src/main/java/com/jonas/mdreader')
 $geoQuizAppPort = [ordered]@{ '8799' = 'pc_remote''s port' }
 $androidEmulatorSerial = 'emulator-5554'
 
@@ -56,14 +60,14 @@ function Get-AndroidSerials {
 
 # One spec per script, its args read from the script in the root found
 function Register-GeoQuizAppScript {
-    param([string]$Source, [hashtable]$Values, [switch]$Python)
+    param([string]$Source, [hashtable]$Values, [switch]$Python, [string[]]$Marker = $geoQuizAppMarker, [string]$App = 'geo-quiz-android')
     $name = [IO.Path]::GetFileNameWithoutExtension($Source)
     $spec = @{
         Commands      = @($name)
-        ProjectMarker = $geoQuizAppMarker
+        ProjectMarker = $Marker
         RequireRoot   = $true
         IgnoreCase    = -not $Python
-        Title         = "geo-quiz-android $name"
+        Title         = "$App $name"
         Source        = $Source
         SourceInRoot  = $true
         GivenValues   = $Values
@@ -93,6 +97,30 @@ Register-GeoQuizAppScript 'push_config.py' -Python @{
     serial       = $serialValues
     port         = $geoQuizAppPort
 }
+
+# md-reader-android's: the same shape, found by its own markers. playtest.py --only: its CHECKS
+$mdReaderApp = @{ Marker = $mdReaderAppMarker; App = 'md-reader-android' }
+Register-GeoQuizAppScript 'scripts/build_install.ps1' @{
+    Path    = '<dir>'
+    Project = '<dir>'
+    Gradle  = '<file>'
+    Serial  = $serialValues
+} @mdReaderApp
+Register-GeoQuizAppScript 'sync_data.py' -Python @{
+    site_dir = '<dir>'
+    site     = '<dir>'
+    notes    = '<dir>'
+    serial   = $serialValues
+} @mdReaderApp
+$mdReaderAppChecks = { param($ctx) if ($ctx.Root) { Get-PyTable (Join-Path $ctx.Root 'scripts/playtest.py') 'CHECKS' | ForEach-Object { New-CompletionValue $_.Value "the $($_.Value) checks" } } }
+Register-GeoQuizAppScript 'scripts/playtest.py' -Python @{
+    emulator = $serialValues
+    serial   = $serialValues
+    site     = '<dir>'
+    only     = New-CommaListSource $mdReaderAppChecks
+    shots    = '<dir>'
+    notes    = '<dir>'
+} @mdReaderApp
 
 # ClaudeHooks' push_config.py: found by its own markers, so PcRemote's and geo-quiz-android's script of the
 # same name keep theirs. --token / --topic get no helper (secrets).

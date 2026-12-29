@@ -276,6 +276,26 @@ Register-CustomCompletion @{
     Values        = $mdReaderValues
 }
 
+# What the phone app is made with (its sync_data.py runs them): the icons as drawables, the test fixtures
+$mdReaderOut = @{ Long = 'out'; Arg = 'dir'; Help = 'the dir to write to (as the positional)' }
+$mdReaderPhoneScripts = [ordered]@{
+    phone_icons    = @($mdReaderHelp, $mdReaderOut, @{ Long = 'list'; Help = 'the names of the icons, nothing written' })
+    phone_fixtures = @($mdReaderHelp, $mdReaderOut)
+}
+foreach ($name in $mdReaderPhoneScripts.Keys) {
+    Register-CustomCompletion @{
+        Commands      = @($name)
+        ProjectMarker = $mdReaderMarker
+        ProjectDir    = $mdReaderDir
+        RequireRoot   = $true
+        Title         = "$name.ts"
+        Launchers     = @(New-NodeLauncher -Script "$name.ts")
+        Options       = $mdReaderPhoneScripts[$name]
+        Positional    = @{ Arg = 'dir'; Max = 1; ExcludedBy = @('out') }
+        Values        = $mdReaderValues
+    }
+}
+
 # playtest.py --only: the check_<name> functions of the modules next to it
 function Get-MdReaderChecks {
     param($ctx)
