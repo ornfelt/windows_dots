@@ -59,6 +59,7 @@ Register-CustomCompletion @{
             Options = @(
                 @{ Long = 'interval'; Arg = 'seconds'; Help = 'seconds between two samples' }
                 @{ Long = 'count'; Arg = 'count'; Help = 'how many samples' }
+                @{ Long = 'until-exit'; Arg = 'pid'; Help = 'sample until this process ends instead' }
             )
         }
     }
@@ -74,5 +75,6 @@ Register-CustomCompletion @{
         seconds = [ordered]@{ '1.5' = ''; '3' = ''; '5' = ''; '10' = '' }
         lines   = [ordered]@{ '30' = ''; '100' = ''; '200' = '' }
         count   = [ordered]@{ '6' = ''; '12' = ''; '60' = '' }
+        pid     = '<pid>'
     }
 }
