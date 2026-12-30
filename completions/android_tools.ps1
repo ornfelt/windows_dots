@@ -4,7 +4,7 @@
 # the phone); md-reader-android's (Md Reader, the phone half of the md-reader site): scripts\build_install.ps1,
 # sync_data.py (the note page into the apk, the notes onto the phone), push_config.py (the PCs, port and token onto
 # the phone), scripts\playtest.py and scripts\sync_playtest.py (drive the app on the emulator, the second one with a
-# PC of its own), scripts\bench.py (how smoothly it draws the statistics and the graph); ClaudeHooks' push_config.py (its secret and ntfy topic onto the phone). Also, in the 2026
+# PC of its own), scripts\bench.py (how smoothly it shows a note, the statistics and the graph); ClaudeHooks' push_config.py (its secret and ntfy topic onto the phone). Also, in the 2026
 # dir itself, build_android_apps.py (builds, installs and briefly tests the gfx apps; --apps takes 'all'
 # or the app dirs of its APPS table, comma separated), build_install_apps.py (builds every app, gfx or not,
 # and installs it on the phone; --apps takes the app dirs), setup_android_build.py (the Gradle and SDK
@@ -21,7 +21,7 @@
 #   python sync_data.py --serial <Tab>          the devices of a running adb
 #   python scripts\playtest.py --only <Tab>     md-reader-android's checks: library / place / bar / ... (a,b too)
 #   python scripts\sync_playtest.py --only <Tab>  its checks with a PC: update / save / lost / ... (a,b too)
-#   python scripts\bench.py --only <Tab>        statistics / graph (a,b too); --slower: 1 / 4 / 6
+#   python scripts\bench.py --only <Tab>        reading / statistics / graph (a,b too); --slower: 1 / 4 / 6
 #   python push_config.py --via <Tab>           auto / internal / external
 #   python push_config.py --port <Tab>          pc_remote's port
 #   python push_config.py --ntfy <Tab>          on / off / keep (in a ClaudeHooks clone)
@@ -144,7 +144,7 @@ Register-GeoQuizAppScript 'scripts/sync_playtest.py' -Python @{
     shots    = '<dir>'
     theme    = $mdReaderAppThemes
 } @mdReaderApp
-$mdReaderBenchParts = { New-CompletionValue 'statistics' 'the charts'; New-CompletionValue 'graph' 'the notes as a network' }
+$mdReaderBenchParts = { New-CompletionValue 'reading' 'the longest note'; New-CompletionValue 'statistics' 'the charts'; New-CompletionValue 'graph' 'the notes as a network' }
 $mdReaderBenchSlower = { New-CompletionValue '1' 'the processor as it is'; New-CompletionValue '4' 'a phone in the middle of the range'; New-CompletionValue '6' 'a slow phone' }
 Register-GeoQuizAppScript 'scripts/bench.py' -Python @{
     device = $serialValues
