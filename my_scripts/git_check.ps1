@@ -20,7 +20,8 @@
 #   -All, -a  also list the clean repos, with their branch (the default)
 #   -Quiet, -q     list only the repos with something to commit, push or pull
 #   -Pull, -p pull the repos that are only behind without asking (also when
-#             the input is redirected, e.g. from a script or an agent)
+#             the input is redirected, e.g. from a script or an agent); merged
+#             branches are then not offered for deletion
 #   -List, -l only print the repos that would be checked, one per line (no
 #             fetch, no checks; the skip warnings still show up)
 #   -h, help  show this help
@@ -37,20 +38,30 @@
 # Known repos that don't exist (yet) or aren't git repos are skipped with a warning.
 # vmangos (dev\cpp\core) counts as clean when src/shared/Progression.h is its only
 # modified file, and its line says so.
-# At the end, every repo whose checked-out branch is behind and that has nothing
-# else to report (no changes, stashes or commits that aren't pushed) is offered
-# for a pull: they're listed, then one [y/N] question (y or yes, case
-# insensitive, pulls them all). -Pull pulls them without the question.
+# At the end, every repo that has branches behind and nothing else to report (no
+# changes, stashes or commits that aren't pushed) is offered for a pull: they're
+# listed, then one [y/N] question (y or yes, case insensitive, pulls them all).
+# -Pull pulls them without the question. A branch that isn't checked out (gfx in
+# ioq3-rs while main is, or the other way round) is fast-forwarded to its remote
+# branch, unless it has commits of its own or is checked out in another worktree.
 # vmangos is offered too, its Progression.h stays modified (a pull that would
 # overwrite it fails and is reported). Not asked when the input is redirected.
 # Branches in $BEHIND_IGNORED (gfx-dll-backend and trimmed-bevy in benilla,
 # benilla-gfx and benilla-trimmed, plus main in the latter two) aren't reported
 # as behind their remote unless they are checked out. The same goes for net9-port
 # in BloogBot and main in BloogBot_net9 (one branch per clone).
-# Branches matching $PR_BRANCHES (fix-* in classic-db and tbc-db: pull requests
-# to cmangos, pushed to my fork and tracking upstream/master) aren't reported as
+# Branches matching $PR_BRANCHES (fix/* and fix-*, in every repo: pull requests,
+# pushed to my fork and often tracking upstream/master) aren't reported as
 # behind or ahead of their upstream unless they are checked out; commits of
 # theirs that are on no remote still are.
+# Merged branches ($PR_BRANCHES too) are offered for deletion before the pull, one
+# [y/N] question each. Merged: the default branch of a remote (origin/master,
+# upstream/master) has all their changes, also cherry-picked or squashed. Never
+# offered: a branch with an open pull request from or into it (deleting it on the
+# remote would close that; asked from GitHub, so only for repos with a token), one
+# that is checked out, a default branch and those in $BEHIND_IGNORED. $DELETE_BRANCHES
+# sets whether the local branch, the one on origin or both are deleted. Not asked
+# with -NoFetch or -Pull, or when the input is redirected.
 # A fetch that takes longer than $env:GIT_CHECK_TIMEOUT seconds (default 60) is
 # stopped and warned about.
 # Worktrees of one repo (benilla-trimmed is one of benilla's) share its refs, so
@@ -174,12 +185,15 @@ $BEHIND_IGNORED = @{
     (Join-Path $codeRootDir 'dev\cs\BloogBot')         = @('net9-port')
     (Join-Path $codeRootDir 'dev\cs\BloogBot_net9')    = @('main')
 }
-# Pull request branches (-like patterns): pushed to my fork, they track the upstream they're meant for and stay
-# ahead of / behind it until merged; not reported against it unless checked out
-$PR_BRANCHES = @{
-    (Join-Path $codeRootDir 'dev\cpp\classic-db') = @('fix-*')
-    (Join-Path $codeRootDir 'dev\cpp\tbc-db')     = @('fix-*')
-}
+# Pull request branches (-like patterns), in every repo: pushed to my fork, they track the upstream they're meant for
+# and stay ahead of / behind it until merged; not reported against it unless checked out
+$PR_BRANCHES = @('fix/*', 'fix-*')
+# What a yes to the question about a merged branch deletes, a bitmask: $DELETE_LOCAL the local branch, $DELETE_REMOTE
+# the one on $DELETE_FROM, both with -bor; 0 asks about none
+$DELETE_LOCAL    = 1
+$DELETE_REMOTE   = 2
+$DELETE_BRANCHES = $DELETE_LOCAL -bor $DELETE_REMOTE
+$DELETE_FROM     = 'origin'
 # 'other' is these plus the repos in OTHER_DIRS that are in no other category
 $OTHER_REPOS = @(
     (Join-Path $codeRootDir 'dev\x\utils')
@@ -215,6 +229,10 @@ $OTHER_REPOS = @(
 )
 # git_check.sh scans ~/.config here; nothing to scan on Windows
 $OTHER_DIRS = @()
+
+$GITHUB_API = if ($env:GITHUB_API_URL) { $env:GITHUB_API_URL } else { 'https://api.github.com' }
+# owner and name of a GitHub remote URL
+$GITHUB_URL = 'github\.com[:/]([^/]+)/([^/]+)$'
 
 $fetch   = -not $NoFetch
 # list the clean repos too (-All), -Quiet turns it off
@@ -326,8 +344,9 @@ if ($List) {
     exit 0
 }
 
-# One colored line of a repo's report; behind lines say so, and the one of the
-# checked-out branch also carries what to pull (the remote and git pull's args)
+# One colored line of a repo's report; behind lines say so, and also carry what to
+# pull if the branch can be: for the checked-out one the remote and git pull's args,
+# for another the branch and the ref to fast-forward it to
 function New-Line([string]$Text, [string]$Color, [switch]$Behind, $Pull = $null) {
     return [PSCustomObject]@{ Text = $Text; Color = $Color; Behind = [bool]$Behind; Pull = $Pull }
 }
@@ -347,12 +366,17 @@ function Test-OnlyVmangosLocalFile([string]$Repo) {
     return $modified.Count -eq 1 -and $modified[0] -eq $VMANGOS_LOCAL_FILE
 }
 
-# The repo's entry in a table keyed by repo dir ($BEHIND_IGNORED, $PR_BRANCHES), nothing if it has none
+# The repo's entry in a table keyed by repo dir ($BEHIND_IGNORED), nothing if it has none
 function Get-RepoEntry([hashtable]$Table, [string]$Repo) {
     $fullRepo = [IO.Path]::GetFullPath($Repo).TrimEnd('\')
     foreach ($key in $Table.Keys) {
         if ([IO.Path]::GetFullPath($key).TrimEnd('\') -eq $fullRepo) { return $Table[$key] }
     }
+}
+
+# The dir of the worktree the branch is checked out in, empty if there is none
+function Get-BranchWorktree([string]$Repo, [string]$Branch) {
+    return git -C $Repo for-each-ref --format='%(worktreepath)' "refs/heads/$Branch"
 }
 
 # Returns one line per problem in the repo, nothing if it is clean
@@ -384,13 +408,12 @@ function Get-RepoReport([string]$Repo) {
         $out.Add((New-Line "no remote, nothing is pushed anywhere" Red))
     } else {
         $behindIgnored = @(Get-RepoEntry $BEHIND_IGNORED $Repo)
-        $prPatterns = @(Get-RepoEntry $PR_BRANCHES $Repo)
         $current = git -C $Repo symbolic-ref -q --short HEAD 2>$null
         $refs = @(git -C $Repo for-each-ref refs/heads --format='%(refname:short)%09%(upstream)%09%(upstream:short)')
         foreach ($line in $refs) {
             $branch, $upstreamRef, $upstream = $line -split "`t"
             $branchRef = "refs/heads/$branch"
-            $isPrBranch = $branch -ne $current -and @($prPatterns | Where-Object { $branch -like $_ }).Count -gt 0
+            $isPrBranch = $branch -ne $current -and @($PR_BRANCHES | Where-Object { $branch -like $_ }).Count -gt 0
             $behind = 0
             $hasUpstream = $false
             if ($upstream) {
@@ -420,6 +443,7 @@ function Get-RepoReport([string]$Repo) {
                     git -C $Repo rev-parse -q --verify "refs/remotes/$remote/$branch" 2>$null | Out-Null
                     if ($LASTEXITCODE -eq 0) {
                         $upstream = "$remote/$branch"
+                        $upstreamRef = "refs/remotes/$upstream"
                         $behind = [int](git -C $Repo rev-list --count "$branchRef..refs/remotes/$upstream")
                         break
                     }
@@ -431,10 +455,13 @@ function Get-RepoReport([string]$Repo) {
                 if ($branch -eq $current) {
                     # with an upstream a plain git pull, else the branch of the same name on the remote
                     if ($hasUpstream) {
-                        $pull = [PSCustomObject]@{ Remote = (git -C $Repo config "branch.$branch.remote"); Args = @() }
+                        $pull = [PSCustomObject]@{ Remote = (git -C $Repo config "branch.$branch.remote"); Args = @(); Ref = $null }
                     } else {
-                        $pull = [PSCustomObject]@{ Remote = $remote; Args = @($remote, $branch) }
+                        $pull = [PSCustomObject]@{ Remote = $remote; Args = @($remote, $branch); Ref = $null }
                     }
+                } elseif (-not (Get-BranchWorktree $Repo $branch)) {
+                    git -C $Repo merge-base --is-ancestor $branchRef $upstreamRef
+                    if ($LASTEXITCODE -eq 0) { $pull = [PSCustomObject]@{ Branch = $branch; Ref = $upstreamRef } }
                 }
                 $out.Add((New-Line "${branch}: $behind commit(s) behind $upstream" Magenta -Behind -Pull $pull))
             }
@@ -450,10 +477,60 @@ function Get-RepoReport([string]$Repo) {
     return $out
 }
 
+# The ref of every remote's default branch (refs/remotes/origin/master)
+function Get-DefaultRefs([string]$Repo) {
+    foreach ($remote in @(git -C $Repo remote)) {
+        # HEAD isn't set for a remote that was added later, or by an older git
+        $head = git -C $Repo symbolic-ref -q "refs/remotes/$remote/HEAD"
+        foreach ($ref in @($head, "refs/remotes/$remote/main", "refs/remotes/$remote/master")) {
+            if (-not $ref) { continue }
+            git -C $Repo rev-parse -q --verify $ref 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) { $ref; break }
+        }
+    }
+}
+
+# The first of the default branches that has everything in the ref: its commits, the same
+# changes as other commits (cherry-picked), or all it changes (squashed); nothing if none has
+function Find-MergedInto([string]$Repo, [string]$Ref, [string[]]$DefaultRefs) {
+    foreach ($default in $DefaultRefs) {
+        git -C $Repo merge-base --is-ancestor $Ref $default
+        if ($LASTEXITCODE -eq 0) { return $default }
+    }
+    foreach ($default in $DefaultRefs) {
+        # git cherry leaves merge commits out, so with any of them only the merge below can tell
+        if ((git -C $Repo rev-list --count --merges "$default..$Ref") -eq '0') {
+            $cherry = @(git -C $Repo cherry $default $Ref 2>$null)
+            if ($LASTEXITCODE -eq 0 -and @($cherry -like '+*').Count -eq 0) { return $default }
+        }
+        # merging it (in memory only) would change nothing
+        $tree = git -C $Repo merge-tree --write-tree $default $Ref 2>$null
+        if ($LASTEXITCODE -eq 0 -and $tree -eq (git -C $Repo rev-parse "$default^{tree}")) { return $default }
+    }
+}
+
+# The merged branches of the repo that could be deleted, with the default branch each
+# is in. Open pull requests aren't checked here
+function Get-MergedBranches([string]$Repo) {
+    $defaultRefs = @(Get-DefaultRefs $Repo)
+    if ($defaultRefs.Count -eq 0) { return }
+    $kept = @(Get-RepoEntry $BEHIND_IGNORED $Repo) + @($defaultRefs -replace '^refs/remotes/[^/]+/', '')
+    foreach ($branch in @(git -C $Repo for-each-ref refs/heads --format='%(refname:short)')) {
+        if ($branch -in $kept -or (Get-BranchWorktree $Repo $branch)) { continue }
+        $mergedInto = Find-MergedInto $Repo "refs/heads/$branch" $defaultRefs
+        if (-not $mergedInto) { continue }
+        # the remote one can have commits the local one doesn't
+        $remoteRef = "refs/remotes/$DELETE_FROM/$branch"
+        git -C $Repo rev-parse -q --verify $remoteRef 2>$null | Out-Null
+        if ($LASTEXITCODE -eq 0 -and -not (Find-MergedInto $Repo $remoteRef $defaultRefs)) { continue }
+        [PSCustomObject]@{ Branch = $branch; Into = $mergedInto -replace '^refs/remotes/', '' }
+    }
+}
+
 # The name of the env var holding the token for a GitHub remote URL, nothing
 # if there isn't one (same mapping as git_push.ps1)
 function Get-TokenVar([string]$Url) {
-    if ($Url -notmatch 'github\.com[:/]([^/]+)/([^/]+)$') { return $null }
+    if ($Url -notmatch $GITHUB_URL) { return $null }
     if (($Matches[2] -replace '\.git$', '') -eq 'my_notes') { return 'GITHUB_TOKEN' }
     switch ($Matches[1]) {
         { $_ -in 'ornfelt', 'sveawebpay', 'rewow' } { return 'GITHUB_TOKEN' }
@@ -502,10 +579,10 @@ function Start-Fetch([string]$Repo, [string]$Remote) {
     return $process
 }
 
-# Pulls the repo in the foreground, with git's output shown as is (the token
-# like Start-Fetch); returns git's exit code
-function Invoke-Pull([string]$Repo, $Pull) {
-    $gitArgs = @('-C', $Repo) + @(Get-CredentialArgs $Repo $Pull.Remote) + @('pull') + @($Pull.Args)
+# Runs a git command that talks to the remote in the foreground, with git's output
+# shown as is (the token like Start-Fetch); returns git's exit code
+function Invoke-GitWithToken([string]$Repo, [string]$Remote, [string[]]$Command) {
+    $gitArgs = @('-C', $Repo) + @(Get-CredentialArgs $Repo $Remote) + $Command
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName        = $gitExe
     $psi.Arguments       = ($gitArgs | ForEach-Object { ConvertTo-CommandLineArg $_ }) -join ' '
@@ -515,6 +592,162 @@ function Invoke-Pull([string]$Repo, $Pull) {
     $exitCode = $process.ExitCode
     $process.Dispose()
     return $exitCode
+}
+
+# Asks GitHub for the branch on the repo's $DELETE_FROM remote: the commit it's at (empty: it
+# isn't there) and the number of open pull requests from it (to any repo, e.g. the upstream)
+# and into it. Nothing if it can't tell
+function Get-GitHubBranch([string]$Repo, [string]$Branch) {
+    $url = git -C $Repo remote get-url $DELETE_FROM 2>$null
+    $var = Get-TokenVar $url
+    $token = if ($var) { [System.Environment]::GetEnvironmentVariable($var) }
+    if (-not $token -or $url -notmatch $GITHUB_URL) { return $null }
+    $query = 'query($owner:String!,$name:String!,$ref:String!,$branch:String!){repository(owner:$owner,name:$name){' +
+        'ref(qualifiedName:$ref){target{oid} from:associatedPullRequests(states:OPEN){totalCount}} ' +
+        'into:pullRequests(baseRefName:$branch,states:OPEN){totalCount}}}'
+    $variables = @{ owner = $Matches[1]; name = ($Matches[2] -replace '\.git$', ''); ref = "refs/heads/$Branch"; branch = $Branch }
+    $request = @{
+        Method      = 'Post'
+        Uri         = "$GITHUB_API/graphql"
+        Headers     = @{ Authorization = "Bearer $token" }
+        ContentType = 'application/json'
+        Body        = (@{ query = $query; variables = $variables } | ConvertTo-Json -Compress)
+        TimeoutSec  = $fetchTimeout
+    }
+    try { $reply = Invoke-RestMethod @request } catch { return $null }
+    $found = $reply.data.repository
+    # an error or anything unexpected counts as not known
+    if ($reply.errors -or $null -eq $found.into.totalCount) { return $null }
+    if ($found.ref -and (-not $found.ref.target.oid -or $null -eq $found.ref.from.totalCount)) { return $null }
+    return [PSCustomObject]@{
+        Commit  = [string]$found.ref.target.oid
+        OpenPrs = [int]$found.ref.from.totalCount + [int]$found.into.totalCount
+    }
+}
+
+# True for a yes to the question; anything else, also nothing, is a no
+function Confirm-Yes([string]$Question) {
+    $answer = "$(Read-Host "$Question [y/N]")".Trim().ToLower()
+    return $answer -eq 'y' -or $answer -eq 'yes'
+}
+
+# Deletes the branch as $DELETE_BRANCHES says, on the remote only when it's still at the
+# commit (empty: it isn't there). The remote one first: if that fails the local one stays,
+# so the next run asks again
+function Remove-MergedBranch([string]$Repo, [string]$Branch, [string]$Commit) {
+    if (($DELETE_BRANCHES -band $DELETE_REMOTE) -and $Commit) {
+        $push = @('push', '--quiet', "--force-with-lease=refs/heads/${Branch}:$Commit", $DELETE_FROM, ":refs/heads/$Branch")
+        if ((Invoke-GitWithToken $Repo $DELETE_FROM $push) -ne 0) {
+            Write-Err "    couldn't delete it on $DELETE_FROM"
+            return
+        }
+        Write-Host "    deleted on $DELETE_FROM" -ForegroundColor Green -NoNewline
+        Write-Dim " (was $Commit)"
+    }
+    if ($DELETE_BRANCHES -band $DELETE_LOCAL) {
+        $localCommit = git -C $Repo rev-parse "refs/heads/$Branch"
+        # -D: -d refuses a branch that was cherry-picked, or merged into another branch than the checked-out one
+        git -C $Repo branch --quiet -D $Branch
+        if ($LASTEXITCODE -ne 0) {
+            Write-Err "    couldn't delete it locally"
+            return
+        }
+        Write-Host "    deleted locally" -ForegroundColor Green -NoNewline
+        Write-Dim " (was $localCommit)"
+    }
+}
+
+# Asks for every merged branch without an open pull request if it should be deleted
+function Invoke-DeleteOffer {
+    # by git dir and branch: worktrees of one repo share their branches
+    $asked = @{}
+    foreach ($repo in $repos) {
+        $name = Get-ShortName $repo
+        $merged = @(Get-MergedBranches $repo)
+        if ($merged.Count -eq 0) { continue }
+        $commonDir = git -C $repo rev-parse --path-format=absolute --git-common-dir
+        foreach ($m in $merged) {
+            $branch = $m.Branch
+            if ($asked.ContainsKey("$commonDir $branch")) { continue }
+            $asked["$commonDir $branch"] = 1
+            $onGitHub = Get-GitHubBranch $repo $branch
+            if (-not $onGitHub) {
+                Write-Warn "${name}: $branch is merged, but its pull requests couldn't be looked up, so it isn't offered for deletion"
+                continue
+            }
+            if ($onGitHub.OpenPrs -gt 0) { continue }
+            # changed since the fetch: what's there now may not be merged
+            if ($onGitHub.Commit -and
+                $onGitHub.Commit -ne (git -C $repo rev-parse -q --verify "refs/remotes/$DELETE_FROM/$branch" 2>$null)) { continue }
+            $where = @(
+                if ($DELETE_BRANCHES -band $DELETE_LOCAL) { 'locally' }
+                if (($DELETE_BRANCHES -band $DELETE_REMOTE) -and $onGitHub.Commit) { "on $DELETE_FROM" }
+            )
+            if ($where.Count -eq 0) { continue }
+            Write-Host
+            Write-Host $name -ForegroundColor Blue -NoNewline
+            Write-Host " $branch" -NoNewline
+            Write-Dim " (merged into $($m.Into), no open pull request)"
+            if (Confirm-Yes "    Delete it $($where -join ' and ')?") {
+                Remove-MergedBranch $repo $branch $onGitHub.Commit
+                Update-Repo $repo | Out-Null
+            }
+        }
+    }
+}
+
+# Pulls what the repo's behind lines carry: the checked-out branch with git pull, the
+# others by a fast-forward to what was fetched. False if one of them failed
+function Invoke-Pulls([string]$Repo) {
+    $ok = $true
+    foreach ($line in $repoPulls[$Repo]) {
+        $pull = $line.Pull
+        if (-not $pull.Ref) {
+            if ((Invoke-GitWithToken $Repo $pull.Remote (@('pull') + @($pull.Args))) -eq 0) { Write-Ok "    pulled" } else { $ok = $false }
+            continue
+        }
+        # a fetch from the repo itself: refuses anything but a fast-forward, and a checked-out branch
+        git -C $Repo fetch --quiet . "$($pull.Ref):refs/heads/$($pull.Branch)"
+        if ($LASTEXITCODE -eq 0) {
+            Write-Ok "    $($pull.Branch) fast-forwarded to $($pull.Ref -replace '^refs/[^/]+/', '')"
+        } else {
+            $ok = $false
+        }
+    }
+    return $ok
+}
+
+# Offers the repos that are only behind for a pull, one question for all of them
+function Invoke-PullOffer {
+    $pullable = @($repos | Where-Object { $repoPulls[$_].Count -gt 0 })
+    if ($pullable.Count -eq 0) { return }
+    Write-Host
+    Write-Host "$($pullable.Count) repo(s) only behind their remote, with nothing to commit or push:" -ForegroundColor Cyan
+    foreach ($repo in $pullable) {
+        $text = @($repoPulls[$repo] | ForEach-Object { $_.Text }) -join ', '
+        if (Test-OnlyVmangosLocalFile $repo) { $text += ", $VMANGOS_LOCAL_FILE stays modified" }
+        Write-Host "    $(Get-ShortName $repo)" -ForegroundColor Blue -NoNewline
+        Write-Dim " ($text)"
+    }
+    if (-not $AutoPull -and -not (Confirm-Yes 'Pull them?')) {
+        Write-Dim "Not pulled."
+        return
+    }
+    $pulled = 0
+    $failed = 0
+    foreach ($repo in $pullable) {
+        Write-Host (Get-ShortName $repo) -ForegroundColor Blue
+        if (Invoke-Pulls $repo) {
+            $pulled++
+        } else {
+            Write-Err "    pull failed for $(Get-ShortName $repo)"
+            $failed++
+        }
+        Update-Repo $repo | Out-Null
+    }
+    Write-Host
+    Write-Host "Pulled $pulled of $($pullable.Count) repo(s)" -ForegroundColor Cyan -NoNewline
+    if ($failed -gt 0) { Write-Err ", $failed failed." } else { Write-Host "." -ForegroundColor Cyan }
 }
 
 # Fetch all repos in parallel (the remotes of one repo one after the other, as
@@ -572,17 +805,26 @@ if ($fetch) {
     }
 }
 
-$dirty = 0
+# the repos with something to report, and the lines with something to pull of the ones that are only behind
+$dirtyRepos = @{}
+$repoPulls  = @{}
+
+# Checks the repo, notes the result in $dirtyRepos and $repoPulls and returns the report
+function Update-Repo([string]$Repo) {
+    # @(): a one-line report comes back as a lone object, whose .Count is $null in PowerShell 5.1
+    $report = @(Get-RepoReport $Repo)
+    if ($report.Count -gt 0) { $dirtyRepos[$Repo] = 1 } else { $dirtyRepos.Remove($Repo) }
+    $onlyBehind = @($report | Where-Object { -not $_.Behind }).Count -eq 0
+    $repoPulls[$Repo] = @($report | Where-Object { $onlyBehind -and $_.Pull })
+    return $report
+}
+
 $total = 0
-# the repos that are only behind, offered for a pull at the end
-$pullable = New-Object System.Collections.Generic.List[Object]
 foreach ($repo in $repos) {
     $total++
-    # @(): a one-line report comes back as a lone object, whose .Count is $null in PowerShell 5.1
-    $report = @(Get-RepoReport $repo)
+    $report = @(Update-Repo $repo)
     $name = Get-ShortName $repo
     if ($report.Count -gt 0) {
-        $dirty++
         $branch = git -C $repo rev-parse --abbrev-ref HEAD 2>$null
         Write-Host $name -ForegroundColor Blue -NoNewline
         Write-Host " ($branch)" -ForegroundColor DarkGray
@@ -591,12 +833,6 @@ foreach ($repo in $repos) {
         }
         if (Test-OnlyVmangosLocalFile $repo) {
             Write-Dim "    only $VMANGOS_LOCAL_FILE modified, expected for vmangos (not counted)"
-        }
-        $pullLine = $report | Where-Object { $_.Pull } | Select-Object -First 1
-        if ($pullLine -and @($report | Where-Object { $_.Behind }).Count -eq $report.Count) {
-            $text = $pullLine.Text
-            if (Test-OnlyVmangosLocalFile $repo) { $text += ", $VMANGOS_LOCAL_FILE stays modified" }
-            $pullable.Add([PSCustomObject]@{ Repo = $repo; Name = $name; Text = $text; Pull = $pullLine.Pull })
         }
     } elseif ($showAll) {
         $branch = git -C $repo rev-parse --abbrev-ref HEAD 2>$null
@@ -613,41 +849,19 @@ foreach ($repo in $repos) {
 
 if ($total -eq 0) {
     Write-Host "No git repos found." -ForegroundColor DarkYellow
-} elseif ($dirty -eq 0) {
+} elseif ($dirtyRepos.Count -eq 0) {
     Write-Ok "All $total repo(s) are clean and in sync."
 } else {
     Write-Host
-    Write-Host "$dirty of $total repo(s) have changes to commit, push or pull." -ForegroundColor DarkYellow
+    Write-Host "$($dirtyRepos.Count) of $total repo(s) have changes to commit, push or pull." -ForegroundColor DarkYellow
     if (-not $fetch) { Write-Dim "Not fetched (-n), ahead/behind counts are as of the last fetch." }
-    # offer the repos that are only behind for a pull, one question for all of them
-    if ($pullable.Count -gt 0 -and ($AutoPull -or -not [Console]::IsInputRedirected)) {
-        Write-Host
-        Write-Host "$($pullable.Count) repo(s) only behind their remote, with nothing to commit or push:" -ForegroundColor Cyan
-        foreach ($p in $pullable) {
-            Write-Host "    $($p.Name)" -ForegroundColor Blue -NoNewline
-            Write-Dim " ($($p.Text))"
-        }
-        $answer = if ($AutoPull) { 'y' } else { (Read-Host "Pull them? [y/N]").Trim().ToLower() }
-        if ($answer -ne 'y' -and $answer -ne 'yes') {
-            Write-Dim "Not pulled."
-            exit 1
-        }
-        $pulled = 0
-        $failed = 0
-        foreach ($p in $pullable) {
-            Write-Host $p.Name -ForegroundColor Blue
-            if ((Invoke-Pull $p.Repo $p.Pull) -eq 0) {
-                Write-Ok "    pulled"
-                $pulled++
-            } else {
-                Write-Err "    pull failed for $($p.Name)"
-                $failed++
-            }
-        }
-        Write-Host
-        Write-Host "Pulled $pulled of $($pullable.Count) repo(s)" -ForegroundColor Cyan -NoNewline
-        if ($failed -gt 0) { Write-Err ", $failed failed." } else { Write-Host "." -ForegroundColor Cyan }
-        if ($pulled -eq $dirty) { Write-Ok "All $total repo(s) are now clean and in sync."; exit 0 }
-    }
-    exit 1
 }
+
+$wasDirty = $dirtyRepos.Count
+$canAsk   = -not [Console]::IsInputRedirected
+if ($fetch -and -not $AutoPull -and $canAsk -and ($DELETE_BRANCHES -band ($DELETE_LOCAL -bor $DELETE_REMOTE))) { Invoke-DeleteOffer }
+if ($AutoPull -or $canAsk) { Invoke-PullOffer }
+
+if ($dirtyRepos.Count -gt 0) { exit 1 }
+if ($wasDirty -gt 0) { Write-Ok "All $total repo(s) are now clean and in sync." }
+exit 0
