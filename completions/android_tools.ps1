@@ -122,6 +122,7 @@ Register-GeoQuizAppScript 'push_config.py' -Python @{
     port         = $geoQuizAppPort
 } @mdReaderApp
 $mdReaderAppChecks = { param($ctx) if ($ctx.Root) { Get-PyTable (Join-Path $ctx.Root 'scripts/playtest.py') 'CHECKS' | ForEach-Object { New-CompletionValue $_.Value "the $($_.Value) checks" } } }
+$mdReaderAppScreens = { New-CompletionValue '720x1280@320' 'a small phone'; New-CompletionValue '1600x2560@320' 'a tablet' }
 $mdReaderAppThemes = { New-CompletionValue 'dark' 'gruvbox dark'; New-CompletionValue 'light' 'gruvbox light' }
 Register-GeoQuizAppScript 'scripts/playtest.py' -Python @{
     emulator = $serialValues
@@ -131,6 +132,8 @@ Register-GeoQuizAppScript 'scripts/playtest.py' -Python @{
     shots    = '<dir>'
     themes   = New-CommaListSource $mdReaderAppThemes
     notes    = '<dir>'
+    screen   = $mdReaderAppScreens
+    'font-scale' = [ordered]@{ '1.3' = 'large letters'; '2' = 'the largest' }
 } @mdReaderApp
 $mdReaderSyncChecks = { param($ctx) if ($ctx.Root) { Get-PyTable (Join-Path $ctx.Root 'scripts/sync_playtest.py') 'CHECKS' | ForEach-Object { New-CompletionValue $_.Value "the $($_.Value) checks" } } }
 Register-GeoQuizAppScript 'scripts/sync_playtest.py' -Python @{
