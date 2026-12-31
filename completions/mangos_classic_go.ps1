@@ -12,7 +12,8 @@
 
 Import-CustomCompletionFile 'mangos_classic_cs'   # $mangosClassicCsApps
 
-$mangosClassicGoMarkers = @('cmd/MoveMapGen/main.go', 'internal/buildopt/refused.go')
+# mangos-tbc-go (mangos_tbc_go.ps1) has the same layout: the second one is a file that only Classic has
+$mangosClassicGoMarkers = @('cmd/MoveMapGen/main.go', 'internal/game/globals_object_mgr_honor.go')
 
 # -tags: a pair of files in internal/buildopt per CMake option, whose //go:build line has the tag, negated
 # in the file without it. refused.go holds the tags that stop the build
