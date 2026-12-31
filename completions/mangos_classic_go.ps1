@@ -28,6 +28,7 @@ $mangosClassicGoTagNames = {
             $tag = $Matches[1]
             $about = if ($text -match 'mirrors (?:the )?([^,.\r\n]*)') { $Matches[1] } else { 'build tag' }
             if ($tag -like 'no_*') { $about = "turns off the $about" }
+            if ($tag -match '^client_build_(.+)') { $about = "client $($Matches[1].Replace('_', '.'))" }   # vmangos-go
             New-CompletionValue $tag $about
         }
     }
