@@ -49,7 +49,8 @@
 # Branches in $BEHIND_IGNORED (gfx-dll-backend and trimmed-bevy in benilla,
 # benilla-gfx and benilla-trimmed, plus main in the latter two) aren't reported
 # as behind their remote unless they are checked out. The same goes for net9-port
-# in BloogBot and main in BloogBot_net9 (one branch per clone).
+# in BloogBot and main in BloogBot_net9 (one branch per clone), and for master and
+# main in the AzerothCore and TrinityCore NPCBots forks (npcbots_3.3.5 is used).
 # Branches matching $PR_BRANCHES (fix/* and fix-*, in every repo: pull requests,
 # pushed to my fork and often tracking upstream/master) aren't reported as
 # behind or ahead of their upstream unless they are checked out; commits of
@@ -57,11 +58,12 @@
 # Merged branches ($PR_BRANCHES too) are offered for deletion before the pull, one
 # [y/N] question each. Merged: the default branch of a remote (origin/master,
 # upstream/master) has all their changes, also cherry-picked or squashed. Never
-# offered: a branch with an open pull request from or into it (deleting it on the
-# remote would close that; asked from GitHub, so only for repos with a token), one
-# that is checked out, a default branch and those in $BEHIND_IGNORED. $DELETE_BRANCHES
-# sets whether the local branch, the one on origin or both are deleted. Not asked
-# with -NoFetch or -Pull, or when the input is redirected.
+# offered: master and main, whatever the default branch is, a branch with an open
+# pull request from or into it (deleting it on the remote would close that; asked
+# from GitHub, so only for repos with a token), one that is checked out, a default
+# branch and those in $BEHIND_IGNORED. $DELETE_BRANCHES sets whether the local
+# branch, the one on origin or both are deleted. Not asked with -NoFetch or -Pull,
+# or when the input is redirected.
 # A fetch that takes longer than $env:GIT_CHECK_TIMEOUT seconds (default 60) is
 # stopped and warned about.
 # Worktrees of one repo (benilla-trimmed is one of benilla's) share its refs, so
@@ -175,6 +177,8 @@ $WOW_REPOS = @(
 # vmangos has this file modified locally; when it's the only modified file the repo counts as clean
 $VMANGOS_REPO       = Join-Path $codeRootDir 'dev\cpp\core'
 $VMANGOS_LOCAL_FILE = 'src/shared/Progression.h'
+# Never offered for deletion, in any repo, also when another branch is the default one
+$MAIN_BRANCHES = @('master', 'main')
 # Side branches that are left behind their remote on purpose: not reported as behind unless checked out
 $BENILLA_SIDE_BRANCHES = @('gfx-dll-backend', 'trimmed-bevy')
 # benilla-gfx and benilla-trimmed never check out main, it's followed in benilla
@@ -185,6 +189,8 @@ $BEHIND_IGNORED = @{
     (Join-Path $codeRootDir 'dev\wow\benilla-trimmed') = $BENILLA_COPY_SIDE_BRANCHES
     (Join-Path $codeRootDir 'dev\cs\BloogBot')         = @('net9-port')
     (Join-Path $codeRootDir 'dev\cs\BloogBot_net9')    = @('main')
+    (Join-Path $codeRootDir 'dev\cpp\AzerothCore-wotlk-with-NPCBots') = $MAIN_BRANCHES
+    (Join-Path $codeRootDir 'dev\cpp\TrinityCore-3.3.5-with-NPCBots') = $MAIN_BRANCHES
 }
 # Pull request branches (-like patterns), in every repo: pushed to my fork, they track the upstream they're meant for
 # and stay ahead of / behind it until merged; not reported against it unless checked out
@@ -515,7 +521,7 @@ function Find-MergedInto([string]$Repo, [string]$Ref, [string[]]$DefaultRefs) {
 function Get-MergedBranches([string]$Repo) {
     $defaultRefs = @(Get-DefaultRefs $Repo)
     if ($defaultRefs.Count -eq 0) { return }
-    $kept = @(Get-RepoEntry $BEHIND_IGNORED $Repo) + @($defaultRefs -replace '^refs/remotes/[^/]+/', '')
+    $kept = $MAIN_BRANCHES + @(Get-RepoEntry $BEHIND_IGNORED $Repo) + @($defaultRefs -replace '^refs/remotes/[^/]+/', '')
     foreach ($branch in @(git -C $Repo for-each-ref refs/heads --format='%(refname:short)')) {
         if ($branch -in $kept -or (Get-BranchWorktree $Repo $branch)) { continue }
         $mergedInto = Find-MergedInto $Repo "refs/heads/$branch" $defaultRefs
