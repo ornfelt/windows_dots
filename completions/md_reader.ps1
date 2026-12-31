@@ -369,3 +369,25 @@ Register-CustomCompletion @{
     GivenOptions  = @()
     Load          = $ScriptSpecLoad
 }
+
+Register-CustomCompletion @{
+    Commands      = @('look_note')
+    ProjectMarker = $mdReaderMarker
+    RequireRoot   = $true
+    Title         = 'md-reader''s look_note.py'
+    Launchers     = @(New-PythonLauncher -Script 'look_note.py' -Named)
+    Source        = 'scripts/look_note.py'
+    SourceInRoot  = $true
+    GivenValues   = @{
+        note     = { param($ctx) if ($env:my_notes_path) { Get-PathValues $ctx.Word -Filter '*.md' -Base $env:my_notes_path } }
+        paths    = { param($ctx) if ($env:my_notes_path) { Get-PathValues $ctx.Word -Filter '*.md' -Base $env:my_notes_path } }
+        themes   = { param($ctx) Get-CommaListValues $ctx.Word @((New-CompletionValue 'dark' 'gruvbox dark'), (New-CompletionValue 'light' 'gruvbox light')) }
+        widths   = [ordered]@{ '1280' = 'a window on a PC'; '390' = 'a phone'; '1280,390' = 'both' }
+        headings = '<begins with,...>'
+        notes    = '<dir>'
+        out      = '<dir>'
+    }
+    GivenHelp     = @{}
+    GivenOptions  = @()
+    Load          = $ScriptSpecLoad
+}
