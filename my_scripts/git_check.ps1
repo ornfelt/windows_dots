@@ -137,6 +137,7 @@ $WOW_REPOS = @(
     (Join-Path $codeRootDir 'dev\cs\mangos-classic-cs')
     (Join-Path $codeRootDir 'dev\go\mangos-classic-go')
     (Join-Path $codeRootDir 'dev\go\mangos-tbc-go')
+    (Join-Path $codeRootDir 'dev\go\vmangos-go')
     (Join-Path $codeRootDir 'dev\cs\trinitycore-cs')
     (Join-Path $codeRootDir 'dev\cs\vmangos_cs')
     (Join-Path $codeRootDir 'dev\cs\azerothcore-wotlk-cs')
