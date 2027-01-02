@@ -1,6 +1,9 @@
 # setup.ps1 - sets up a new machine from a mounted HDD (the reverse of {my_notes_path}/sync_hdd.ps1).
 #
-# Finds a mounted drive holding my_files\my_docs\local (D:\, E:\, ... any letter) and then:
+# First, without an HDD: installs the debug key my Android apps are signed with from
+# {my_notes_path}\env\android (it isn't in this repo, which is public).
+#
+# Then finds a mounted drive holding my_files\my_docs\local (D:\, E:\, ... any letter) and:
 #   - copies env_DESKTOP-I3H2E12.ps1 to $env:ps_profile_path\env.ps1, unless env.ps1 exists
 #   - copies config_DESKTOP-I3H2E12.txt to C:\local\config.txt, unless it exists
 #   - copies sqls_config_DESKTOP-I3H2E12.txt to C:\local\sqls_config.txt, unless it exists
@@ -23,12 +26,27 @@ function Write-InfoAlt([string]$m) { Write-Host $m -ForegroundColor Magenta }
 $HDD_DOCS_SUBPATH  = 'my_files\my_docs'
 $HDD_LOCAL_SUBPATH = "$HDD_DOCS_SUBPATH\local"
 $HDD_WALLPAPERS    = "$HDD_DOCS_SUBPATH\img\Wallpapers"
+$DEBUG_KEY_SUBPATH = 'env\android\debug_keystore.py'
 $LOCAL_BASE        = 'C:\local'
 $ENV_SOURCE_PC     = 'DESKTOP-I3H2E12'
 $CONFIG_SOURCE_PC  = 'DESKTOP-I3H2E12'
 $PICTURES_DIR      = Join-Path $env:USERPROFILE 'Pictures'
 # Mounted drives that are searched (network drives are skipped: they can hang when offline)
 $HDD_DRIVE_TYPES   = @([System.IO.DriveType]::Fixed, [System.IO.DriveType]::Removable)
+
+# Android's debug key, from my_notes
+Write-Info "Installing Android's debug key..."
+$debugKeystoreScript = if ($env:my_notes_path) { Join-Path $env:my_notes_path $DEBUG_KEY_SUBPATH }
+if (-not $debugKeystoreScript -or -not (Test-Path -LiteralPath $debugKeystoreScript -PathType Leaf)) {
+    Write-Warn "  [SKIP]   `$env:my_notes_path has no $DEBUG_KEY_SUBPATH (clone my_notes first)"
+} elseif (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+    Write-Warn "  [SKIP]   No python on this PC"
+} elseif ($WhatIfPreference) {
+    python $debugKeystoreScript install --show-cmd
+} else {
+    python $debugKeystoreScript install
+}
+Write-Info ""
 
 # Discover mounted HDDs
 Write-Info "Scanning for mounted HDDs..."

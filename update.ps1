@@ -165,6 +165,18 @@ if (-not $gitAttributesDest) {
 }
 
 # ------------------------------------------------------------
+# Android's debug key, the same on every PC, so that each of them can update my apps on the phone. It
+# comes from my_notes: this repo is public, and whoever has the key can sign such an update
+$debugKeystoreScript = if ($env:my_notes_path) { Join-Path $env:my_notes_path "env\android\debug_keystore.py" }
+
+if ($debugKeystoreScript -and (Test-Path -Path $debugKeystoreScript) -and (Get-Command python -ErrorAction SilentlyContinue)) {
+    Write-Host ""
+    python $debugKeystoreScript install
+} else {
+    Write-Host "`nNo python or no env\android\debug_keystore.py in my_notes. Skipping Android's debug key." -ForegroundColor DarkYellow
+}
+
+# ------------------------------------------------------------
 # Copy vscode files
 
 $currentDir = Get-Location

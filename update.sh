@@ -101,3 +101,15 @@ if [ -d "$copilot_dest" ]; then
 else
     write_warn "Skipping Copilot files: $copilot_dest does not exist."
 fi
+
+# ------------------------------------------------------------
+# Android's debug key, the same on every PC, so that each of them can update my apps on the phone. It
+# comes from my_notes: this repo is public, and whoever has the key can sign such an update
+
+debug_keystore_script="${my_notes_path:-$HOME/Documents/my_notes}/env/android/debug_keystore.py"
+
+if [ -f "$debug_keystore_script" ] && command -v python3 >/dev/null 2>&1; then
+    python3 "$debug_keystore_script" install
+else
+    write_warn "Skipping Android's debug key: no python3 or no $debug_keystore_script."
+fi

@@ -8,6 +8,7 @@
 # (notes_tools.zsh) covers more tools of scripts/; the completions-sweep adds them here.
 # vim/test_nvim_branch.py: builds and tests a branch of the neovim checkout for a PR.
 # disk/disk_cleanup.py: what can be deleted to free disk space, and why.
+# {my_notes_path}/env/android/debug_keystore.py: the same Android debug key on every PC, and its test.
 # The shape is described in _lib.ps1; the options mirror the scripts' argparse (every switch
 # has a --no- twin).
 #
@@ -20,6 +21,7 @@
 #   python test_nvim_branch.py --old <Tab>          Vim's own tests in the checkout
 #   python shell_scripts_to_lf.py -<Tab>            the options (the positional: repos or dirs of them)
 #   python disk_cleanup.py --cmds <Tab>             the groups whose delete commands it prints
+#   python debug_keystore.py <Tab>                  status / save / install, then the keystore file
 #   .\move_env_to_user.ps1 -Names <Tab>              the names env_vars_setup.txt manages (never a value)
 #
 # The launchers are -Named: python's own completion stays for the other scripts of scripts/vim and wes.
@@ -248,3 +250,10 @@ Register-ScriptCompletion -Source '{my_notes_path}/env/move_env_to_user.ps1' -Va
     }
     RegistryKey = [ordered]@{ 'HKCU:\Environment' = 'the user env vars' }
 }
+
+# env/android/debug_keystore.py and its test: the options are read from the scripts
+Register-ScriptCompletion -Source '{my_notes_path}/env/android/debug_keystore.py' -Values @{
+    action   = [ordered]@{ status = 'compare this PC''s key with the shared one'; save = 'this PC -> my_notes, while it is missing there'; install = 'my_notes -> this PC, the old key kept next to it' }
+    keystore = '<file>'
+}
+Register-ScriptCompletion -Source '{my_notes_path}/env/android/test_debug_keystore.py'
