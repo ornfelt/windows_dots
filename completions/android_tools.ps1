@@ -19,7 +19,8 @@
 #   scripts\build_install.ps1 -Serial <Tab>     the devices of a running adb
 #   python sync_data.py --<Tab>                 --assets, --push, --fixtures, --check, ...
 #   python sync_data.py --serial <Tab>          the devices of a running adb
-#   python scripts\playtest.py --only <Tab>     md-reader-android's checks: library / place / bar / ... (a,b too)
+#   python scripts\playtest.py --only <Tab>     md-reader-android's checks: library / place / bar / ... (a,b too);
+#                                              geo-quiz-android's dialogs: gameover / leave / clear
 #   python scripts\sync_playtest.py --only <Tab>  its checks with a PC: update / save / lost / ... (a,b too)
 #   python scripts\bench.py --only <Tab>        reading / statistics / graph (a,b too); --slower: 1 / 4 / 6
 #   python push_config.py --via <Tab>           auto / internal / external
@@ -99,6 +100,16 @@ Register-GeoQuizAppScript 'push_config.py' -Python @{
     pcremote     = '<dir>'
     serial       = $serialValues
     port         = $geoQuizAppPort
+}
+
+$geoQuizAppChecks = { param($ctx) if ($ctx.Root) { Get-PyTable (Join-Path $ctx.Root 'scripts/playtest.py') 'CHECKS' | ForEach-Object { New-CompletionValue $_.Value "the $($_.Value) dialog" } } }
+Register-GeoQuizAppScript 'scripts/playtest.py' -Python @{
+    emulator     = $serialValues
+    serial       = $serialValues
+    only         = New-CommaListSource $geoQuizAppChecks
+    shots        = '<dir>'
+    screen       = [ordered]@{ '640x1400@320' = 'a narrow phone'; '1080x2340@480' = 'the phone' }
+    'font-scale' = [ordered]@{ '1.3' = 'large letters'; '2' = 'the largest' }
 }
 
 # md-reader-android's: the same shape, found by its own markers. playtest.py --only: its CHECKS
