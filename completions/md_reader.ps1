@@ -276,6 +276,25 @@ Register-CustomCompletion @{
     Values        = $mdReaderValues
 }
 
+Register-CustomCompletion @{
+    Commands      = @('spell_notes')
+    ProjectMarker = $mdReaderMarker
+    ProjectDir    = $mdReaderDir
+    RequireRoot   = $true
+    Title         = 'spell_notes.ts'
+    Launchers     = @(New-NodeLauncher -Script 'spell_notes.ts')
+    Options       = @(
+        $mdReaderHelp
+        @{ Long = 'note'; Arg = 'note'; Help = 'a note or a dir of notes (as the positional)' }
+        $mdReaderNotes
+        @{ Short = 'q'; Long = 'quotes'; Help = 'also the words in quotes' }
+        @{ Short = 'a'; Long = 'all'; Help = 'also the words that other notes use too' }
+        @{ Long = 'show-cmd'; Help = 'print the command that asks the dictionary' }
+    )
+    Positional    = @{ Arg = 'note' }
+    Values        = $mdReaderValues
+}
+
 # What the phone app is made with (its sync_data.py runs them): the icons as drawables, the test fixtures
 $mdReaderOut = @{ Long = 'out'; Arg = 'dir'; Help = 'the dir to write to (as the positional)' }
 $mdReaderPhoneScripts = [ordered]@{
